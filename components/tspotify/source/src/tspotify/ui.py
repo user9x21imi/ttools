@@ -13,6 +13,7 @@ from . import paths
 from .api import RateLimited
 from .art import cover, logo, thumbnail, image_url
 from .audio import Audio
+from .animation import Animation, FrameScheduler
 
 HOME = paths.HOME
 CACHE = paths.BACKEND_CACHE
@@ -1155,9 +1156,27 @@ class App:
         self.notice = "Раскладка сохранена · L — настроить окна"
 
     def splash(self):
-        h, w = self.s.getmaxyx()
+        transition = Animation(duration=0.28).to(1.0)
+        scheduler = FrameScheduler(idle_fps=20, active_fps=30)
+        while transition.active or transition.value < 1.0:
+            now = time.monotonic()
+            progress = transition.value_at(now)
+            if scheduler.due(now, active=transition.active):
+                h, w = self.s.getmaxyx()
+                self.s.erase()
+                x, y = max(2, (w - 78) // 2), max(1, (h - 17) // 2)
+                self._draw_splash(x, y, h, w, progress)
+                self.s.refresh()
+            self.s.timeout(scheduler.wait_ms())
+            try:
+                if self.s.getch() in (27, ord("q")):
+                    transition.to(1.0)
+            except curses.error:
+                pass
         self.s.erase()
-        x, y = max(2, (w - 78) // 2), max(1, (h - 17) // 2)
+        self.s.refresh()
+
+    def _draw_splash(self, x, y, h, w, progress):
         if ASCII_ONLY:
             for i, line in enumerate(
                 [
@@ -1188,10 +1207,6 @@ class App:
             self.put(y + 4 + i, x + 34, label, 3, width=11)
             self.put(y + 4 + i, x + 47, value, 1)
         self.put(y + 15, x + 5, "Загружаем вашу музыку...", 4)
-        self.s.refresh()
-        time.sleep(2)
-        self.s.clear()
-        self.s.refresh()
 
     def spectrum(self, y, x, height, width):
         now = time.monotonic()
@@ -1464,7 +1479,7 @@ class App:
 
     def run(self):
         last_poll = 0
-        next_frame = 0
+        scheduler = FrameScheduler(idle_fps=8, active_fps=30)
         dirty = True
         mouse_tracking = False
         controls = None
@@ -1501,14 +1516,14 @@ class App:
                 if now - last_poll > 2:
                     self.submit("poll", cli, "get", "key", "playback")
                     last_poll = time.monotonic()
-                if now >= next_frame:
+                active = self.audio.enabled or bool(getattr(self, "progress_area", None))
+                if scheduler.due(now, active=active):
                     if dirty:
                         self.render()
                         dirty = False
                     else:
                         self.animate()
-                    next_frame = now + (1 / 30 if self.audio.enabled else 1 / 8)
-                self.s.timeout(max(1, min(33, int((next_frame - time.monotonic()) * 1000))))
+                self.s.timeout(min(100, scheduler.wait_ms()))
                 try:
                     key = self.s.get_wch()
                     self.key(key)
