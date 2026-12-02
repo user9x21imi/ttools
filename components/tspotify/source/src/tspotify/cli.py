@@ -9,7 +9,6 @@ import platform
 import shutil
 import signal
 import sys
-import threading
 import time
 import webbrowser
 from urllib.parse import urlsplit
@@ -48,8 +47,9 @@ def single_instance():
         stream.close()
 
 
-def engine_authorize(url, qr=False, ready=None):
-    print("\nSpotify просит отдельно разрешить встроенное воспроизведение.", flush=True)
+def engine_authorize(url, qr=False, ready=None, *, quiet=False, status=None):
+    if not quiet:
+        print("\nSpotify просит отдельно разрешить встроенное воспроизведение.", flush=True)
     if qr:
         import httpx
         import qrcode
@@ -68,7 +68,10 @@ def engine_authorize(url, qr=False, ready=None):
             raise ValueError("Ожидается адрес возврата http://127.0.0.1:8989/…")
         httpx.get(pasted, timeout=5)
     else:
-        print("Если браузер не открылся, перейдите по этой ссылке:\n" + url, flush=True)
+        if status:
+            status("Откройте окно авторизации Spotify в браузере")
+        if not quiet:
+            print("Если браузер не открылся, перейдите по этой ссылке:\n" + url, flush=True)
         webbrowser.open(url, new=2)
 
 
@@ -98,7 +101,9 @@ def parser():
     value.add_argument("--demo", action="store_true", help="offline UI preview without account or audio")
     value.add_argument("--qr", action="store_true", help="use QR/manual callback for first-run sign-in")
     value.add_argument("--ascii", action="store_true", help="portable ASCII artwork and borders")
-    value.add_argument("--no-splash", action="store_true", help="skip the two-second dotted splash")
+    value.add_argument("--no-splash", action="store_true", help="skip the startup system-info screen")
+    value.add_argument("--no-motion", action="store_true", help="disable startup and interface transitions")
+    value.add_argument("--low-power", action="store_true", help="reduce UI refresh rate and skip transitions")
     value.add_argument("--muted", action="store_true", help="start the integrated engine at zero volume")
     value.add_argument(
         "--device", default="auto", help="auto, integrated, or a Spotify Connect device name/ID"
@@ -198,55 +203,71 @@ def run(args):
     if args.command == "login":
         auth.login(qr=args.qr or args.login_qr)
         return
+    if args.command is None:
+        from .updates import offer
+
+        if offer():
+            return
+    try:
+        auth.access_token()
+    except auth.LoginRequired:
+        auth.login(qr=args.qr)
     api = Spotify()
     api.session_muted = args.muted
     backend = None
     try:
         if args.command == "devices":
-            try:
-                auth.access_token()
-            except auth.LoginRequired:
-                auth.login(qr=args.qr)
             for device in api.devices():
                 print(("* " if device.get("is_active") else "  ") + device["name"] + "  " + device["id"])
             return
         with single_instance():
+            try:
+                selected = api.select_device(args.device)
+            except (SpotifyError, OSError):
+                if args.device not in ("auto", "integrated"):
+                    raise
+                selected = None
+            if selected:
+                print("Spotify Connect:", selected["name"], flush=True)
+
+            show_startup = not args.no_splash and not args.qr
+            startup_status = ["Загружаем клиент Spotify…"]
+
+            def update_startup_status(message):
+                startup_status[0] = message
+
             def create_backend():
                 return Backend(
                     muted=args.muted,
                     on_authorize=lambda url: engine_authorize(
-                        url, qr=args.qr, ready=lambda: api.backend.ready()
+                        url,
+                        qr=args.qr,
+                        ready=lambda: api.backend.ready(),
+                        quiet=show_startup,
+                        status=update_startup_status,
                     ),
                 )
 
-            def create_owned_backend():
-                owned = Backend(
+            if args.device == "auto":
+                api.backend_factory = create_backend
+            if not api.external:
+                backend = Backend(
                     muted=args.muted,
-                    on_authorize=lambda url: engine_authorize(url, qr=args.qr, ready=lambda: owned.ready()),
+                    on_authorize=lambda url: engine_authorize(
+                        url,
+                        qr=args.qr,
+                        ready=lambda: backend.ready(),
+                        quiet=show_startup,
+                        status=update_startup_status,
+                    ),
                 )
-                return owned
+                api.backend = backend
 
-            if args.command is not None:
-                # Subcommands keep their original synchronous startup.
-                try:
-                    auth.access_token()
-                except auth.LoginRequired:
-                    auth.login(qr=args.qr)
-                try:
-                    selected = api.select_device(args.device)
-                except (SpotifyError, OSError):
-                    if args.device not in ("auto", "integrated"):
-                        raise
-                    selected = None
-                if selected:
-                    print("Spotify Connect:", selected["name"], flush=True)
-                if args.device == "auto":
-                    api.backend_factory = create_backend
-                if not api.external:
-                    backend = create_owned_backend()
-                    api.backend = backend
-                    print("Подключаю Spotify. Первый запуск может занять несколько секунд…", flush=True)
-                    backend.start()
+            def start_spotify():
+                if backend:
+                    if not show_startup:
+                        print("Подключаю Spotify. Первый запуск может занять несколько секунд…", flush=True)
+                    backend.start(quiet=show_startup)
                     # Start silent, pause locally, then restore the preference while paused.
                     # The boot mute is not the user's saved volume.
                     if not getattr(backend, "local_enabled", False):
@@ -256,41 +277,44 @@ def run(args):
                         except SpotifyError:
                             pass
                 api._restore_gate = time.monotonic()
-                return
-
-            # Interactive startup. Nothing blocks the curses UI: authentication,
-            # device selection, optional update checks and engine startup run on a
-            # background thread while the splash keeps 'System Fastfetch' info
-            # visible during real loading. The engine and API are closed only
-            # after the UI has exited and startup has fully settled.
-            from .updates import offer
-
-            update_check = _spawn_update_check(offer)
-            startup = _Startup(
-                api,
-                device=args.device,
-                qr=args.qr,
-                muted=args.muted,
-                create_backend=create_backend,
-                create_owned_backend=create_owned_backend,
-                offer=offer,
-                update_check=update_check,
-                set_owned_backend=lambda owned: None,
-            )
-
-            # Import curses only for the UI: doctor, installation and OAuth work without a TTY.
-            from . import _vt
-            curses = _vt.select()
+            # Load the terminal renderer only when opening the interface.
             from . import ui
 
             ui.API = api
             ui.ASCII_ONLY = args.ascii
-            ui.NO_SPLASH = args.no_splash
-            startup.start()
-            try:
-                curses.wrapper(lambda screen: ui.App(screen).run())
-            finally:
-                startup.finish()
+            ui.NO_SPLASH = not show_startup
+            ui.NO_MOTION = args.no_motion or os.environ.get("TSPOTIFY_REDUCED_MOTION", "").lower() in (
+                "1",
+                "true",
+                "yes",
+            )
+            ui.LOW_POWER = args.low_power or os.environ.get("TSPOTIFY_LOW_POWER", "").lower() in (
+                "1",
+                "true",
+                "yes",
+            )
+            if show_startup:
+                startup_error = []
+
+                def launch(screen):
+                    error = ui.startup_screen(
+                        screen,
+                        start_spotify,
+                        status=lambda: startup_status[0],
+                        cancel=backend.close if backend else None,
+                    )
+                    if error:
+                        startup_error.append(error)
+                        return
+                    ui.NO_SPLASH = True
+                    ui.App(screen).run()
+
+                ui.curses.wrapper(launch)
+                if startup_error:
+                    raise startup_error[0]
+            else:
+                start_spotify()
+                ui.curses.wrapper(lambda screen: ui.App(screen).run())
     finally:
         # Stop our own stream even when an exception or Ctrl+C closes the interface.
         # An already-running desktop Spotify is a separate, user-owned device.
@@ -298,166 +322,6 @@ def run(args):
         if owned_backend:
             owned_backend.close()
         api.close()
-
-
-def _spawn_update_check(offer):
-    """Run the non-critical update check concurrently; never block startup.
-
-    Mirrors updates.offer semantics: a relevant pending update is recorded and
-    reported once (non-critical); any failure is swallowed. Returns a handle
-    with .result (None until settled, False when no update, True when applied).
-    """
-    handle = _UpdateCheck()
-
-    def work():
-        try:
-            handle.result = bool(offer())
-        except Exception:  # noqa: BLE001 - update checks must never break startup
-            handle.result = False
-        finally:
-            handle.settled.set()
-
-    thread = threading.Thread(target=work, name="tspotify-update-check", daemon=True)
-    thread.start()
-    return handle
-
-
-class _UpdateCheck:
-    def __init__(self):
-        self.result = None
-        self.settled = threading.Event()
-
-
-class _Startup:
-    """Background startup pipeline running concurrently with the curses UI.
-
-    Nothing here blocks UI rendering: authentication, optional update checks,
-    device selection, Spotify Connect/engine startup and initial playback
-    restoration run independently where safe. Independent steps are issued
-    concurrently; results are recorded on `self`. `api` is shared but every
-    network call goes through api.auth's refresh lock, so concurrent auth is
-    safe. `finish()` waits for a fully settled state before shutdown.
-    """
-
-    def __init__(self, api, *, device, qr, muted, create_backend, create_owned_backend, offer, update_check, set_owned_backend):
-        self.api = api
-        self.device = device
-        self.qr = qr
-        self.muted = muted
-        self.create_backend = create_backend
-        self.create_owned_backend = create_owned_backend
-        self.offer = offer
-        self.update_check = update_check
-        self.set_owned_backend = set_owned_backend
-        self.owned = None
-        self.selected = None
-        self.engine_ready = threading.Event()
-        self.settled = threading.Event()
-        self.error = None
-        self.update_applied = False
-        self._lock = threading.Lock()
-        self._thread = threading.Thread(target=self._work, name="tspotify-startup", daemon=True)
-
-    def start(self):
-        self._thread.start()
-
-    def _work(self):
-        try:
-            api = self.api
-            # Authentication and (non-critical, concurrent) update checking are
-            # independent; issue them at once and wait for whichever completes.
-            auth_done = threading.Event()
-            auth_error = []
-
-            def do_auth():
-                try:
-                    try:
-                        auth.access_token()
-                    except auth.LoginRequired:
-                        auth.login(qr=self.qr)
-                except Exception as exc:  # noqa: BLE001 - recorded; not fatal to UI
-                    auth_error.append(exc)
-                finally:
-                    auth_done.set()
-
-            auth_thread = threading.Thread(target=do_auth, name="tspotify-auth", daemon=True)
-            auth_thread.start()
-
-            # Device selection needs a valid token; engine startup needs to know
-            # whether an external device already owns playback. Both depend only
-            # on auth, not on each other's UI rendering.
-            auth_thread.join()
-            if auth_error:
-                # Startup authentication failed; the UI still renders. Nothing
-                # further is safe without a token.
-                self.error = auth_error[0]
-                return
-
-            # Device selection and concurrent update check are independent.
-            try:
-                selected = api.select_device(self.device)
-            except (SpotifyError, OSError):
-                if self.device not in ("auto", "integrated"):
-                    raise
-                selected = None
-            self.selected = selected
-            if self.device == "auto":
-                api.backend_factory = self.create_backend
-
-            if api.external:
-                self.engine_ready.set()
-                return
-
-            # Embedded engine path. Degrade gracefully on engine startup
-            # failure: record the error, leave the UI up, allow retry/later
-            # recovery instead of killing the app. backend.start() no longer
-            # blocks any UI rendering; readiness is signalled via engine_ready.
-            backend = self.create_owned_backend()
-            self.owned = backend
-            api.backend = backend
-            try:
-                backend.start()
-            except Exception as exc:  # noqa: BLE001 - graceful degrade
-                self.error = exc
-                backend.close()  # kill process/job immediately; no zombie engine
-                return
-            self.engine_ready.set()
-            # Start silent, pause locally, then restore the preference while paused.
-            # The boot mute is not the user's saved volume.
-            if not getattr(backend, "local_enabled", False):
-                try:
-                    if getattr(backend, "device_id", None):
-                        api.request("PUT", "me/player/pause?" + api.device_query())
-                except SpotifyError:
-                    pass
-            api._restore_gate = time.monotonic()
-        except Exception as exc:  # noqa: BLE001 - never let startup crash the UI
-            self.error = exc
-        finally:
-            # Non-critical update check must never block interactive startup;
-            # it is observed at shutdown in finish(), never awaited here.
-            if self.update_check is not None:
-                self.update_applied = bool(self.update_check.result)
-            self.settled.set()
-
-    def finish(self):
-        """Wait for startup to settle and tear down. Called after UI exits.
-
-        Close ordering: backend first, then api. Safe to call repeatedly.
-        """
-        self._thread.join(timeout=5.0)
-        self.settled.wait(timeout=5.0)
-        if self.update_check is not None:
-            self.update_check.settled.wait(timeout=5.0)
-        owned = self.owned
-        if owned is not None:
-            try:
-                owned.close()
-            except Exception:  # noqa: BLE001 - shutdown best effort
-                pass
-            self.owned = None
-            if getattr(self.api, "backend", None) is owned:
-                self.api.backend = None
 
 
 def main(argv=None):
