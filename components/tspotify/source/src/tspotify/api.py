@@ -525,6 +525,24 @@ class Spotify:
             else:
                 self.backend.load_track(uri, context_uri, position_ms)
             self.device_id = getattr(self.backend, "device_id", self.device_id)
+            # The native local protocol has already accepted the command at
+            # this point.  Do not block the UI on a second event round-trip;
+            # the regular playback poll will confirm the actual state and
+            # report a failure if the engine cannot decode the track.
+            self.last_playback = {
+                "item": item,
+                "is_playing": True,
+                "is_loading": True,
+                "progress_ms": position_ms,
+                "device": {
+                    "id": self.device_id,
+                    "name": "tspotify",
+                    "volume_percent": self.current_volume,
+                },
+            }
+            self.idle = False
+            self.save_session(self.last_playback, volume=self.current_volume)
+            return "Воспроизводится: " + item.get("name", "трек")
         else:
             for attempt in range(3):
                 try:
