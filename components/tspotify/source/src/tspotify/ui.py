@@ -500,6 +500,12 @@ class App:
                 break
             changed = True
             self.pending.discard(key)
+            if key == "poll" and not error and self.transport_queue:
+                backend = getattr(API, "backend", None)
+                if getattr(API, "local_controls", False) or (
+                    backend is not None and backend.ready()
+                ):
+                    self.command(*self.transport_queue.popleft())
             if key.startswith("prefetch:"):
                 continue
             if key.startswith("cover:") and error:
@@ -2174,6 +2180,17 @@ class App:
         )
 
     def command(self, *args):
+        backend = getattr(API, "backend", None)
+        if backend is not None and not getattr(API, "local_controls", False):
+            try:
+                if not backend.ready():
+                    self.transport_queue.append(args)
+                    self.notice = "Плеер подключается… команда выполнится автоматически"
+                    return
+            except (OSError, RuntimeError, AttributeError):
+                self.transport_queue.append(args)
+                self.notice = "Плеер подключается…"
+                return
         if "transport" in self.pending:
             self.transport_queue.append(args)
             return
@@ -2827,7 +2844,12 @@ class _IntroRenderer(App):
 
 
 def startup_screen(screen, start, *, status=None, cancel=None):
-    """Show the system-info intro while the Spotify engine starts, then hold briefly."""
+    """Show the intro while the engine starts, then hand control to the UI.
+
+    The native engine may need network/device discovery time.  It must not
+    hold the terminal hostage: the main UI is useful with cached state while
+    the worker finishes connecting in the background.
+    """
     from .intro import DURATION, FPS, READY_HOLD, Intro
 
     started = time.monotonic()
@@ -2848,6 +2870,7 @@ def startup_screen(screen, start, *, status=None, cancel=None):
     worker = threading.Thread(target=initialize, name="tspotify-startup", daemon=True)
     worker.start()
     next_frame = started
+    handoff_at = started + max(2.5, min(3.5, DURATION + 1.0))
     try:
         while True:
             now = time.monotonic()
@@ -2857,11 +2880,10 @@ def startup_screen(screen, start, *, status=None, cancel=None):
                 intro.status = "Spotify готов · открываем плеер"
             else:
                 intro.status = status() if status else "Подключаем клиент Spotify…"
-            if (
-                done.is_set()
-                and now >= started + DURATION
-                and now >= result["finished"] + READY_HOLD
-            ):
+            if done.is_set() and now >= started + DURATION and now >= result["finished"] + READY_HOLD:
+                break
+            if not done.is_set() and now >= handoff_at:
+                intro.status = "Интерфейс готов · подключение Spotify продолжается в фоне"
                 break
             if now >= next_frame:
                 intro.draw(renderer, now)
@@ -2879,5 +2901,6 @@ def startup_screen(screen, start, *, status=None, cancel=None):
             cancel()
         worker.join(timeout=5)
         raise
-    worker.join()
+    if done.is_set():
+        worker.join(timeout=0.1)
     return result["error"]
