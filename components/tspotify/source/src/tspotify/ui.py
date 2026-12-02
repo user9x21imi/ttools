@@ -1045,6 +1045,21 @@ class App:
                     x += 1
                     continue
                 if cell.glyph == "":
+                    # Empty cells are transparent in the logical frame, but a
+                    # previously painted cell must still be cleared on the
+                    # terminal.  Skipping it leaves stale dots, selections and
+                    # panel text behind during transitions.
+                    if previous is not None:
+                        try:
+                            self.s.addnstr(
+                                y,
+                                x,
+                                " ",
+                                1,
+                                curses.color_pair(1) if curses.has_colors() else 0,
+                            )
+                        except curses.error:
+                            pass
                     x += 1
                     continue
                 style = cell.color, cell.bold
