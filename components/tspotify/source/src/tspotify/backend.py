@@ -311,17 +311,23 @@ audio_cache = true
             if self.process and self.process.poll() is not None:
                 raise RuntimeError("Spotify engine завершился при запуске. Выполните tspotify doctor")
             self.stopped.wait(0.15)
-        try:
-            capabilities = self.request({"Local": {"command": "capabilities", "value": 0}}, timeout=0.2)
-            self.local_enabled = capabilities.get("protocol") == 1
-            self.local_load = bool(capabilities.get("local_load"))
-            self.local_queue = bool(capabilities.get("local_queue"))
-            self.native_state = bool(capabilities.get("native_state"))
-            self.local_modes = bool(capabilities.get("local_modes"))
-            self.native_jam = bool(capabilities.get("native_jam"))
-            self.atomic_modes = bool(capabilities.get("atomic_modes"))
-        except (OSError, RuntimeError, AttributeError):
-            self.local_enabled = False
+        self.local_enabled = False
+        for _ in range(8):
+            try:
+                capabilities = self.request(
+                    {"Local": {"command": "capabilities", "value": 0}}, timeout=0.45
+                )
+                self.local_enabled = capabilities.get("protocol") == 1
+                self.local_load = bool(capabilities.get("local_load"))
+                self.local_queue = bool(capabilities.get("local_queue"))
+                self.native_state = bool(capabilities.get("native_state"))
+                self.local_modes = bool(capabilities.get("local_modes"))
+                self.native_jam = bool(capabilities.get("native_jam"))
+                self.atomic_modes = bool(capabilities.get("atomic_modes"))
+                break
+            except (OSError, RuntimeError, AttributeError):
+                if self.stopped.wait(0.05):
+                    break
         if self.local_enabled and not self.external:
             deadline = time.monotonic() + 5
             while True:
