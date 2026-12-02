@@ -88,7 +88,7 @@ class UI:
             fg=accent if curses.COLORS>=256 else fallback
             curses.init_pair(9+index*2,fg,-1)
             curses.init_pair(10+index*2,-1,-1)
-        self.s.bkgd(' ', curses.color_pair(1))
+        # Do not paint a solid background over the terminal profile.
 
     def put(self,y,x,text,pair=1,bold=False):
         h,w=self.s.getmaxyx()

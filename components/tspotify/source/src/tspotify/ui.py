@@ -194,7 +194,8 @@ class App:
             (12, 78, 236),
         ]:
             self.init_pair(i, fg, bg)
-        self.s.bkgd(" ", curses.color_pair(1) if curses.has_colors() else 0)
+        # Preserve the terminal's own background, including Windows Terminal
+        # transparency/acrylic and user themes.
         self.s.timeout(16)
         self.s.keypad(True)
         curses.curs_set(0)

@@ -279,7 +279,8 @@ def run(args):
             )
 
             # Import curses only for the UI: doctor, installation and OAuth work without a TTY.
-            import curses
+            from . import _vt
+            curses = _vt.select()
             from . import ui
 
             ui.API = api
