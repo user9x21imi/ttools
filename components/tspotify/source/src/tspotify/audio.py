@@ -158,16 +158,16 @@ class Audio:
         # Windows/macOS mixed loopback is deliberately forbidden. An explicitly
         # configured virtual channel must be routed to Spotify alone by the user.
         configured = os.environ.get("TSPOTIFY_SPOTIFY_LOOPBACK")
-        if not configured:
-            self.status = "нужен отдельный канал Spotify · системный звук не захватывается"
-            self.stop.wait()
-            return
         import soundcard as sc
 
         candidates = sc.all_microphones(include_loopback=True)
-        device = next((item for item in candidates if configured in (item.name, str(item.id))), None)
+        device = (
+            next((item for item in candidates if configured in (item.name, str(item.id))), None)
+            if configured
+            else sc.default_microphone(include_loopback=True)
+        )
         if device is None:
-            self.status = "отдельный канал Spotify не найден"
+            self.status = "loopback Spotify недоступен"
             return
         while not self.stop.is_set():
             if not self.source() or not self.enabled:
@@ -175,7 +175,7 @@ class Audio:
                 self.status = "ожидаю локальный поток Spotify"
                 self.stop.wait(0.5)
                 continue
-            self.status = "отдельный канал Spotify"
+            self.status = "Spotify loopback" if configured else "системный loopback"
             with device.recorder(samplerate=32000, channels=2, blocksize=self.n) as recorder:
                 while not self.stop.is_set() and self.source() and self.enabled:
                     self.update(recorder.record(numframes=self.n))

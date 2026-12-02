@@ -1281,16 +1281,18 @@ class App:
         self.button(0, max(2, w - 12), "F3 EXIT", curses.KEY_F3)
         compact = h < 30
         side_by_side = w >= 100
-        if compact:
+        if side_by_side:
+            # Player mode is a composition, not a centered thumbnail: keep
+            # the cover as the full-height visual anchor on the left.
+            art_h = max(8, min(h - 6, (w * 2) // 5, 64))
+        elif compact:
             art_h = max(5, min(8, h - 16, (w - 26) // 2))
-        elif side_by_side:
-            art_h = max(8, min(h - 21, (w - 48) // 4, 28))
         else:
             art_h = max(7, min(h - 27, (w - 40) // 4, 18))
         art_w = art_h * 2
         if side_by_side:
-            ay = max(3, (h - art_h - 13) // 2)
-            ax = w - art_w - 4 if self.cover_right else 4
+            ay = 2
+            ax = w - art_w - 4 if self.cover_right else 3
         else:
             ay = 3 if compact else max(3, (h - art_h - 15) // 2)
             ax = max(3, (w - art_w) // 2)
@@ -1350,13 +1352,9 @@ class App:
             (self.playback.get("progress_ms") or 0)
             + ((time.monotonic() - self.updated) * 1000 if active else 0),
         )
-        progress_y = (
-            min(h - 6, ay + art_h + 1)
-            if side_by_side
-            else min(h - 6, info_y + 4)
-        )
-        progress_x = 4
-        progress_w = w - 8
+        progress_y = (max(info_y + 5, h // 3) if side_by_side else min(h - 6, info_y + 4))
+        progress_x = x if side_by_side else 4
+        progress_w = content_w if side_by_side else w - 8
         bar_w = max(8, progress_w - 18)
         self.progress_area = (progress_y, progress_x, bar_w)
         self.hit(progress_y, progress_x, 1, bar_w, "seek", None)
@@ -1364,10 +1362,12 @@ class App:
         self.put(progress_y, progress_x, "━" * filled, 2)
         self.put(progress_y, progress_x + filled, "─" * (bar_w - filled), 11)
         self.put(progress_y, progress_x + bar_w + 2, f"{duration(ms)} / {duration(total)}", 4, width=16)
-        self.render_next(progress_y - 1, progress_x, progress_w)
-        sy = min(h - 5, progress_y + 2)
-        self.put(sy - 1, 4, "AUDIO / LIVE · " + self.audio.status, 4, width=w - 8)
-        self.spectrum_area = (sy, 4, max(1, h - sy - 5), w - 8)
+        self.render_next(progress_y + 2, progress_x, progress_w)
+        sy = min(h - 5, progress_y + 5) if side_by_side else min(h - 5, progress_y + 2)
+        spectrum_x = x if side_by_side else 4
+        spectrum_w = content_w if side_by_side else w - 8
+        self.put(sy - 1, spectrum_x, "AUDIO / LIVE · " + self.audio.status, 4, width=spectrum_w)
+        self.spectrum_area = (sy, spectrum_x, max(1, h - sy - 5), spectrum_w)
         self.spectrum(*self.spectrum_area)
 
     def render_next(self, y, x, width):
