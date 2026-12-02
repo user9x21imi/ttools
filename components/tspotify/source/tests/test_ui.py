@@ -753,9 +753,12 @@ def test_search_results_display_each_track_duration(app):
         ("track", {"id": "b", "name": "Long", "duration": {"secs": 605}}),
     ]
     app.render_library(25, 140, 15)
-    texts = [text for _, _, text in app.s.calls]
-    assert "3:03" in texts
-    assert "10:05" in texts
+    rows = {}
+    for (y, x), (text, _) in app._next_frame.items():
+        rows.setdefault(y, {})[x] = text
+    texts = ["".join(cells[x] for x in sorted(cells)) for cells in rows.values()]
+    assert any("3:03" in text for text in texts)
+    assert any("10:05" in text for text in texts)
 
 
 def test_local_volume_bypasses_network_backoff_and_is_saved_at_keypress(app, monkeypatch):

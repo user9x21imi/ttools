@@ -113,6 +113,11 @@ class App:
         self.native_area = None
         self.smooth_bars = [0.0] * 32
         self.smooth_time = time.monotonic()
+        self._frame = {}
+        self._next_frame = {}
+        self.rendered_frames = 0
+        self.rendered_cells = 0
+        self.last_frame_time = 0.0
         self.query = ""
         self.editing = False
         self.help = False
@@ -556,16 +561,48 @@ class App:
                     }
                 )
             )
-        try:
-            self.s.addnstr(
-                y,
-                x,
-                text,
-                max(0, min(w - x - 1, width or w)),
-                (curses.color_pair(color) if curses.has_colors() else 0) | (curses.A_BOLD if bold else 0),
-            )
-        except curses.error:
-            pass
+        limit = max(0, min(w - x - 1, width or w))
+        attr = (color, bool(bold))
+        for offset, char in enumerate(text[:limit]):
+            self._next_frame[(y, x + offset)] = (char, attr)
+
+    def _commit_frame(self):
+        started = time.monotonic()
+        previous = self._frame
+        current = self._next_frame
+        changed = sorted(key for key in previous.keys() | current.keys() if previous.get(key) != current.get(key))
+        height, width = self.s.getmaxyx()
+        changed = [(y, x) for y, x in changed if 0 <= y < height and 0 <= x < width - 1]
+        index = 0
+        while index < len(changed):
+            y, x = changed[index]
+            char, attr = current.get((y, x), (" ", (1, False)))
+            text = char
+            index += 1
+            while index < len(changed):
+                ny, nx = changed[index]
+                cell = current.get((ny, nx), (" ", (1, False)))
+                if ny != y or nx != x + len(text) or cell[1] != attr:
+                    break
+                text += cell[0]
+                index += 1
+            try:
+                color, bold = attr
+                self.s.addnstr(
+                    y,
+                    x,
+                    text,
+                    len(text),
+                    (curses.color_pair(color) if curses.has_colors() else 0)
+                    | (curses.A_BOLD if bold else 0),
+                )
+            except curses.error:
+                pass
+        self._frame = current.copy()
+        self.rendered_frames += 1
+        self.rendered_cells += len(changed)
+        self.last_frame_time = time.monotonic() - started
+        self.s.refresh()
 
     def pixel_color(self, top, bottom):
         def quant(rgb):
@@ -791,14 +828,14 @@ class App:
 
     def render(self):
         self.hits = []
-        self.s.erase()
+        self._next_frame = {}
         h, w = self.s.getmaxyx()
         if h < 24 or w < 78:
             self.spectrum_area = None
             self.progress_area = None
             self.put(1, 2, "Увеличьте терминал: минимум 78 × 24", 5)
             self.put(3, 2, "q — выход")
-            self.s.refresh()
+            self._commit_frame()
             return
         self.put(0, 2, "● tspotify", 2, True)
         self.put(0, 16, "DEMO / NO AUDIO" if DEMO_MODE else "YOUR MUSIC, LESS NOISE", 5 if DEMO_MODE else 4)
@@ -810,7 +847,7 @@ class App:
             if self.help:
                 self.render_help(h, w)
             curses.curs_set(0)
-            self.s.refresh()
+            self._commit_frame()
             return
         player_h = (
             6
@@ -871,7 +908,7 @@ class App:
             self.s.move(self.search_y, min(w - 4, 5 + len(self.query)))
         else:
             curses.curs_set(0)
-        self.s.refresh()
+        self._commit_frame()
 
     def render_search(self, y, w, height):
         self.hit(y, 1, height, w - 2, "panel", "search")
@@ -996,6 +1033,7 @@ class App:
     def animate(self):
         if self.help or self.layout_editor:
             return
+        self._next_frame = self._frame.copy()
         if (self.show_spectrum or self.fullscreen) and getattr(self, "spectrum_area", None):
             self.spectrum(*self.spectrum_area)
         if getattr(self, "progress_area", None):
@@ -1012,7 +1050,7 @@ class App:
             self.put(y, x + width + 2, f"{duration(ms)} / {duration(total)}", 4)
         if self.editing and self.search_y < self.s.getmaxyx()[0]:
             self.s.move(self.search_y, min(self.s.getmaxyx()[1] - 4, 5 + len(self.query)))
-        self.s.refresh()
+        self._commit_frame()
 
     def render_library(self, y, w, height):
         self.hit(y, 1, height, w - 2, "panel", "library")
@@ -1157,7 +1195,7 @@ class App:
 
     def splash(self):
         transition = Animation(duration=0.28).to(1.0)
-        scheduler = FrameScheduler(idle_fps=20, active_fps=30)
+        scheduler = FrameScheduler(idle_fps=20)
         while transition.active or transition.value < 1.0:
             now = time.monotonic()
             progress = transition.value_at(now)
@@ -1167,7 +1205,7 @@ class App:
                 x, y = max(2, (w - 78) // 2), max(1, (h - 17) // 2)
                 self._draw_splash(x, y, h, w, progress)
                 self.s.refresh()
-            self.s.timeout(scheduler.wait_ms())
+                self.s.timeout(min(100, scheduler.wait_ms()))
             try:
                 if self.s.getch() in (27, ord("q")):
                     transition.to(1.0)
@@ -1479,7 +1517,7 @@ class App:
 
     def run(self):
         last_poll = 0
-        scheduler = FrameScheduler(idle_fps=8, active_fps=30)
+        scheduler = FrameScheduler(idle_fps=8)
         dirty = True
         mouse_tracking = False
         controls = None
@@ -1518,11 +1556,13 @@ class App:
                     last_poll = time.monotonic()
                 active = self.audio.enabled or bool(getattr(self, "progress_area", None))
                 if scheduler.due(now, active=active):
+                    before = time.monotonic()
                     if dirty:
                         self.render()
                         dirty = False
                     else:
                         self.animate()
+                    scheduler.observe(time.monotonic() - before)
                 self.s.timeout(min(100, scheduler.wait_ms()))
                 try:
                     key = self.s.get_wch()

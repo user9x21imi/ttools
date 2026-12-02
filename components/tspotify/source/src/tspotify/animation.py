@@ -5,6 +5,28 @@ from __future__ import annotations
 import time
 
 
+def display_refresh_rate(default=60.0):
+    """Return the active Windows display refresh rate without adding a dependency."""
+    if __import__("os").name != "nt":
+        return float(default)
+    try:
+        import ctypes
+
+        class DevMode(ctypes.Structure):
+            _fields_ = [("_pad", ctypes.c_byte * 120), ("dmDisplayFrequency", ctypes.c_uint32)]
+
+        mode = DevMode()
+        mode._pad[0] = 0
+        mode.dmDisplayFrequency = 0
+        if ctypes.windll.user32.EnumDisplaySettingsW(None, -1, ctypes.byref(mode)):
+            value = float(mode.dmDisplayFrequency)
+            if 1 <= value <= 1000:
+                return value
+    except (AttributeError, OSError, TypeError):
+        pass
+    return float(default)
+
+
 class Animation:
     """A reversible, monotonic-time animation with no frame-rate assumptions."""
 
@@ -18,7 +40,7 @@ class Animation:
 
     @property
     def active(self):
-        return self._origin != self._target
+        return abs(self.value - self._target) > 1e-6
 
     def to(self, target, now=None):
         now = self._clock() if now is None else now
@@ -38,27 +60,43 @@ class Animation:
         self.value = self._origin + (self._target - self._origin) * p
         if p >= 1.0:
             self.value = self._target
+            self._origin = self._target
         return self.value
 
 
 class FrameScheduler:
-    """Adaptive scheduler: real-time deadlines, capped work, no static redraw."""
+    """Adaptive scheduler with monitor-aware pacing and overdue-frame dropping."""
 
-    def __init__(self, idle_fps=8.0, active_fps=30.0, now=None):
+    def __init__(self, idle_fps=8.0, active_fps=None, refresh_rate=None, now=None):
         self.idle_fps = max(1.0, float(idle_fps))
-        self.active_fps = max(self.idle_fps, float(active_fps))
+        self.refresh_rate = float(refresh_rate or display_refresh_rate())
+        self.active_fps = max(self.idle_fps, float(active_fps or self.refresh_rate))
+        self.terminal_fps = self.active_fps
         self._clock = now or time.monotonic
         self._next = self._clock()
         self.frames = 0
+        self.dropped = 0
+        self.frame_time = 0.0
 
     def due(self, now=None, active=False):
         now = self._clock() if now is None else now
         if now < self._next:
             return False
-        interval = 1.0 / (self.active_fps if active else self.idle_fps)
+        interval = 1.0 / (self.terminal_fps if active else self.idle_fps)
+        if now - self._next > interval:
+            self.dropped += 1
         self._next = now + interval
         self.frames += 1
         return True
+
+    def observe(self, elapsed, cells=0):
+        """Adapt to measured terminal work while retaining the monitor as an upper bound."""
+        self.frame_time = max(0.0, float(elapsed))
+        if self.frame_time <= 0:
+            return
+        budget = max(self.frame_time * 1.25, 1.0 / self.refresh_rate)
+        measured = min(self.refresh_rate, 1.0 / budget)
+        self.terminal_fps = max(self.idle_fps, min(self.active_fps, measured))
 
     def wait_ms(self, now=None):
         now = self._clock() if now is None else now
