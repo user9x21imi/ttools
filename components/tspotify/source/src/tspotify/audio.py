@@ -161,11 +161,13 @@ class Audio:
         import soundcard as sc
 
         candidates = sc.all_microphones(include_loopback=True)
-        device = (
-            next((item for item in candidates if configured in (item.name, str(item.id))), None)
-            if configured
-            else sc.default_microphone(include_loopback=True)
-        )
+        if configured:
+            device = next((item for item in candidates if configured in (item.name, str(item.id))), None)
+        else:
+            # soundcard exposes Windows loopback microphones by the speaker
+            # endpoint id; default_microphone() itself has no loopback flag.
+            speaker = sc.default_speaker()
+            device = sc.get_microphone(speaker.id, include_loopback=True) if speaker else None
         if device is None:
             self.status = "loopback Spotify недоступен"
             return
