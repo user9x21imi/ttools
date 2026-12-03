@@ -119,6 +119,31 @@ def engine_path(install=True, announce=True):
     return target
 
 
+def playback_config(*, external, ap_transport):
+    """Build only the native playback configuration.
+
+    Web API OAuth is intentionally absent: spotify-player's built-in client
+    owns the separate librespot credential flow and cache.
+    """
+    return f'''login_redirect_uri = "http://127.0.0.1:8989/ncspot_login"
+client_port = {paths.PORT}
+{ap_transport}# Let librespot resolve the current access point; Windows uses the
+# reachable TLS transport because native AP/4070 is blocked in this environment.
+app_refresh_duration_in_ms = 1000
+playback_refresh_duration_in_ms = 0
+enable_streaming = "{"Never" if external else "Always"}"
+enable_media_control = false
+pause_on_startup = false
+custom_queue = false
+[device]
+name = "tspotify"
+device_type = "speaker"
+volume = 0
+bitrate = 160
+audio_cache = true
+'''
+
+
 class Backend:
     def __init__(self, muted=False, external=False, on_authorize=None):
         self.muted = muted
@@ -238,29 +263,10 @@ class Backend:
         # but select the reachable transport on this platform.  POSIX keeps
         # the resolver's native port selection unchanged.
         ap_transport = "ap_port = 443\n" if os.name == "nt" else ""
-        # Keep Web API OAuth and librespot playback authorization separate.
-        # Supplying tSpotify's developer client id here makes spotify-player
-        # mint playback credentials for the wrong client.  The built-in
-        # ncspot client is the supported playback identity and uses its own
-        # callback path; its credentials remain in BACKEND_CACHE and never
-        # replace TOKEN_FILE.
-        config = f'''login_redirect_uri = "http://127.0.0.1:8989/ncspot_login"
-client_port = {paths.PORT}
-{ap_transport}# Let librespot resolve the current access point; Windows uses the
-# reachable TLS transport because native AP/4070 is blocked in this environment.
-app_refresh_duration_in_ms = 1000
-playback_refresh_duration_in_ms = 0
-enable_streaming = "{"Never" if self.external else "Always"}"
-enable_media_control = false
-pause_on_startup = false
-custom_queue = false
-[device]
-name = "tspotify"
-device_type = "speaker"
-volume = 0
-bitrate = 160
-audio_cache = true
-'''
+        config = playback_config(
+            external=self.external,
+            ap_transport=ap_transport,
+        )
         (paths.BACKEND_CONFIG / "app.toml").write_text(config, encoding="utf-8")
         args = [
             str(binary),

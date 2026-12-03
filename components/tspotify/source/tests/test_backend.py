@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from tspotify import paths
-from tspotify.backend import ASSETS, Backend, asset_for, unpack_engine
+from tspotify.backend import ASSETS, Backend, asset_for, playback_config, unpack_engine
 
 
 @pytest.mark.parametrize(
@@ -94,12 +94,10 @@ def test_browser_handoff_is_marked_busy_and_errors_are_propagated():
 
 def test_playback_config_uses_separate_builtin_client():
     """Playback must not reuse the Web API developer client identity."""
-    import inspect
-    import tspotify.backend as module
-
-    source = inspect.getsource(module.Backend.start)
-    assert 'login_redirect_uri = "http://127.0.0.1:8989/ncspot_login"' in source
-    assert 'client_id = "d420a117a32841c2b3474932e49fb54b"' not in source
+    config = playback_config(external=False, ap_transport="ap_port = 443\n")
+    assert 'login_redirect_uri = "http://127.0.0.1:8989/ncspot_login"' in config
+    assert 'client_id = "d420a117a32841c2b3474932e49fb54b"' not in config
+    assert "enable_streaming = \"Always\"" in config
 
 
 def test_audio_error_cannot_confirm_playback():
