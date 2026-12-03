@@ -232,13 +232,16 @@ class Backend:
         self.log_started = time.time()
         self.log_path = None
         # This folder belongs to tspotify; never overwrite a user's other client settings.
+        # Windows networks commonly block Spotify's native AP port 4070 while
+        # allowing the AP TLS endpoint on 443.  Let librespot resolve the host,
+        # but select the reachable transport on this platform.  POSIX keeps
+        # the resolver's native port selection unchanged.
+        ap_transport = "ap_port = 443\n" if os.name == "nt" else ""
         config = f'''client_id = "d420a117a32841c2b3474932e49fb54b"
 login_redirect_uri = "http://127.0.0.1:8989/login"
 client_port = {paths.PORT}
-# Let librespot's AP resolver choose the current access-point/port.  A fixed
-# 443 forced the Windows client onto an AP path that can accept TCP but never
-# completes the native Spotify session; resolver-selected 4070/443 fallback is
-# required for current Spotify infrastructure.
+{ap_transport}# Let librespot resolve the current access point; Windows uses the
+# reachable TLS transport because native AP/4070 is blocked in this environment.
 app_refresh_duration_in_ms = 1000
 playback_refresh_duration_in_ms = 0
 enable_streaming = "{"Never" if self.external else "Always"}"
