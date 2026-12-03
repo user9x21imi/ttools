@@ -17,6 +17,7 @@ import httpx
 from . import __version__, auth, paths
 from .api import Spotify, SpotifyError
 from .backend import Backend, engine_path
+from .go_backend import GoLibrespotBackend
 
 
 @contextlib.contextmanager
@@ -270,12 +271,20 @@ def run(args):
                 startup_status[0] = message
 
             def create_backend():
+                if os.name == "nt" and GoLibrespotBackend.configured():
+                    return GoLibrespotBackend(
+                        muted=args.muted,
+                        on_authorize=lambda url: api.backend.queue_authorization(url),
+                    )
                 return Backend(muted=args.muted, on_authorize=lambda url: api.backend.queue_authorization(url))
 
             if args.device == "auto":
                 api.backend_factory = create_backend
             if not api.external:
-                backend = Backend(muted=args.muted, on_authorize=lambda url: backend.queue_authorization(url))
+                if os.name == "nt" and GoLibrespotBackend.configured():
+                    backend = GoLibrespotBackend(muted=args.muted)
+                else:
+                    backend = Backend(muted=args.muted, on_authorize=lambda url: backend.queue_authorization(url))
                 api.backend = backend
 
             def start_spotify():

@@ -1,0 +1,192 @@
+"""Optional Windows go-librespot transport.
+
+The daemon owns its native WASAPI output and exposes a small local REST API.
+Credentials live in a separate profile; this module never reads or copies the
+spotify-player cache.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import threading
+import time
+import webbrowser
+from pathlib import Path
+
+import httpx
+
+from . import paths, session
+
+
+class GoLibrespotBackend:
+    """Backend adapter for a user-provided go-librespot Windows runtime."""
+
+    local_load = True
+    local_queue = False
+    local_enabled = True
+    local_modes = False
+    native_state = True
+    native_jam = False
+    atomic_modes = False
+
+    def __init__(self, muted=False, external=False, on_authorize=None):
+        self.muted = muted
+        self.external = external
+        self.on_authorize = on_authorize
+        self.preferred_volume = 0 if muted else session.load()["volume"]
+        self.process = None
+        self.connection_error = None
+        self.playback_authorization_required = False
+        self.authorization_url = None
+        self.device_id = None
+        self.event = {}
+        self._stop = threading.Event()
+        self._reader = None
+        self._port = int(os.environ.get("TSPOTIFY_GOLIBRESPOT_PORT", "3678"))
+        self._base = f"http://127.0.0.1:{self._port}"
+
+    @staticmethod
+    def configured() -> bool:
+        value = os.environ.get("TSPOTIFY_GOLIBRESPOT")
+        return bool(value and Path(value).is_file())
+
+    def _config_dir(self):
+        value = os.environ.get("TSPOTIFY_GOLIBRESPOT_PROFILE")
+        return Path(value).expanduser() if value else paths.DATA / "go-librespot"
+
+    def _config(self):
+        directory = self._config_dir()
+        directory.mkdir(parents=True, exist_ok=True)
+        config = directory / "config.yml"
+        if not config.exists():
+            config.write_text(
+                "zeroconf_enabled: false\n"
+                "audio_backend: wasapi\n"
+                "credentials:\n  type: interactive\n"
+                "server:\n  enabled: true\n"
+                f"  address: 127.0.0.1\n  port: {self._port}\n",
+                encoding="utf-8",
+            )
+        return directory
+
+    def start(self, *, quiet=False):
+        if os.name != "nt":
+            raise RuntimeError("go-librespot backend доступен только на Windows")
+        binary = os.environ.get("TSPOTIFY_GOLIBRESPOT")
+        if not binary or not Path(binary).is_file():
+            raise RuntimeError("Не найден Windows runtime go-librespot")
+        env = os.environ.copy()
+        dll_dir = env.get("TSPOTIFY_GOLIBRESPOT_DLL_DIR")
+        if dll_dir:
+            env["PATH"] = dll_dir + os.pathsep + env.get("PATH", "")
+        self.process = subprocess.Popen(
+            [binary, "--config_dir", str(self._config())],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        self._reader = threading.Thread(target=self._read, daemon=True, name="tspotify-go-librespot")
+        self._reader.start()
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if self.connection_error:
+                self.close()
+                raise RuntimeError(self.connection_error)
+            if self.alive() and self._get("/") is not None:
+                return
+            time.sleep(0.05)
+        if not self.alive():
+            raise RuntimeError("go-librespot завершился при запуске")
+        # The daemon may be waiting for the user's interactive OAuth approval.
+        if self.authorization_url:
+            return
+        raise RuntimeError("go-librespot API не стал доступен за 3 секунды")
+
+    def _read(self):
+        for line in self.process.stdout or ():
+            match = re.search(r"https?://[^\s]+", line)
+            if match and ("login" in line.lower() or "auth" in line.lower()):
+                self.authorization_url = match.group(0).rstrip(".,)")
+                if self.on_authorize:
+                    self.on_authorize(self.authorization_url)
+            if "login" in line.lower() and any(x in line.lower() for x in ("invalid", "failed", "error")):
+                self.connection_error = "go-librespot не завершил playback-авторизацию"
+
+    def _get(self, path):
+        try:
+            response = httpx.get(self._base + path, timeout=0.25)
+            if response.status_code == 204:
+                return {}
+            response.raise_for_status()
+            return response.json()
+        except (httpx.HTTPError, ValueError):
+            return None
+
+    def _post(self, path, body=None):
+        response = httpx.post(self._base + path, json=body or {}, timeout=0.8)
+        response.raise_for_status()
+        return response.json() if response.content else {}
+
+    def alive(self):
+        return bool(self.process and self.process.poll() is None)
+
+    def close(self):
+        self._stop.set()
+        if self.process and self.process.poll() is None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+        self.process = None
+
+    def load_track(self, uri, context_uri=None, position_ms=0, uris=None):
+        body = {"uri": context_uri or uri}
+        if context_uri and context_uri != uri:
+            body["skip_to_uri"] = uri
+        if position_ms:
+            body["position"] = int(position_ms)
+        self._post("/player/play", body)
+
+    def local_control(self, command, value=0):
+        routes = {
+            "play": "/player/resume",
+            "pause": "/player/pause",
+            "play-pause": "/player/playpause",
+            "next": "/player/next",
+            "previous": "/player/prev",
+        }
+        if command in routes:
+            return self._post(routes[command])
+        raise RuntimeError("Команда не поддерживается go-librespot")
+
+    def playback(self, fallback=None):
+        value = self._get("/status")
+        if not value:
+            return fallback or {}
+        item = value.get("track") or {}
+        return {
+            "item": item,
+            "is_playing": not value.get("paused", True) and not value.get("stopped", False),
+            "is_loading": bool(value.get("buffering", False)),
+            "progress_ms": value.get("position", 0),
+            "device": {"name": value.get("device_name", "tspotify")},
+        }
+
+    def approve_authorization(self):
+        if not self.authorization_url:
+            return False
+        url = self.authorization_url
+        self.authorization_url = None
+        return bool(webbrowser.open(url, new=2))
+
+    def queue_authorization(self, url):
+        self.authorization_url = url
