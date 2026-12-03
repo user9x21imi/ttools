@@ -136,6 +136,25 @@ def test_reauthorization_restores_native_credentials_when_restart_fails(monkeypa
     assert backend.authorization_error == "playback OAuth unavailable"
 
 
+def test_reauthorization_removes_temporary_backup_after_success(monkeypatch):
+    native = paths.BACKEND_CACHE / "credentials.json"
+    native.write_text('{"username":"old"}', encoding="utf-8")
+    backend = Backend()
+    monkeypatch.setattr(backend, "close", lambda: None)
+
+    def successful_restart(*, quiet=False):
+        native.write_text('{"username":"new"}', encoding="utf-8")
+
+    monkeypatch.setattr(backend, "start", successful_restart)
+    assert backend.begin_reauthorization()
+    thread = backend._reauthorization_thread
+    thread.join(timeout=1)
+    assert not thread.is_alive()
+    assert native.read_text(encoding="utf-8") == '{"username":"new"}'
+    assert not list(paths.BACKEND_CACHE.glob("credentials.json.previous-*"))
+    assert backend._reauthorization_backup is None
+
+
 def test_playback_config_uses_separate_builtin_client():
     """Playback must not reuse the Web API developer client identity."""
     config = playback_config(external=False, ap_transport="ap_port = 443\n")

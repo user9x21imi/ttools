@@ -479,6 +479,12 @@ class Backend:
         def restart():
             try:
                 self.start(quiet=True)
+                # The new engine reached its local control socket with the
+                # replacement credential.  Do not accumulate recoverable
+                # copies after a successful reauthorization.
+                if backup and backup.exists() and credentials.exists():
+                    backup.unlink()
+                self._reauthorization_backup = None
             except BaseException as error:
                 self.authorization_error = str(error)
                 if backup and backup.exists() and not credentials.exists():
