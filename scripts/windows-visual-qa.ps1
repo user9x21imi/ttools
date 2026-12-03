@@ -3,6 +3,7 @@ param(
     [int[]]$CaptureAfterSeconds = @(0, 1, 3, 5, 8, 12),
     [string]$PwshPath = '',
     [switch]$AllowOlderPwsh,
+    [switch]$IsolatedProfile,
     [switch]$KeepOpen
 )
 
@@ -83,16 +84,33 @@ function Stop-OwnedTree([int]$rootId) {
 }
 
 $existing = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'ttools\.cmd|ttools\\.*launcher' }
-if ($existing) { throw 'An existing ttools session is already running; close it and rerun this harness so the captured run is unambiguous.' }
+if ($existing -and -not $IsolatedProfile) { throw 'An existing ttools session is already running; close it and rerun this harness so the captured run is unambiguous.' }
 $pwsh = if ($PwshPath) { (Resolve-Path $PwshPath -ErrorAction Stop).Path } else { (Get-Command pwsh -ErrorAction Stop).Source }
 $version = & $pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
 if ([version]$version -lt [version]'7.7.0' -and -not $AllowOlderPwsh) { throw "PowerShell 7.7.0 or newer is required for this acceptance run; resolved $version at $pwsh. Use -AllowOlderPwsh only for explicitly limited fallback evidence." }
 $wt = Get-Command wt.exe -ErrorAction SilentlyContinue
+if (-not $wt) {
+    $wtPath = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\wt.exe'
+    if (Test-Path $wtPath) { $wt = Get-Item $wtPath }
+}
 if (-not $wt) { throw 'Windows Terminal (wt.exe) is required for an isolated visual QA window.' }
 # Force a new top-level Windows Terminal window. Starting pwsh directly can be
 # absorbed into an already-open user's tab, making screenshots and cleanup
 # ambiguous.
-$started = Start-Process -FilePath $wt.Source -ArgumentList '-w','new',$pwsh,'-NoLogo','-NoExit','-Command','ttools' -PassThru
+$launchArgs = @('-w','new',$pwsh,'-NoLogo','-NoExit','-Command','ttools')
+$profile = $null
+$port = $null
+if ($IsolatedProfile) {
+    $profile = Join-Path $runDir 'isolated-profile'
+    $port = Get-Random -Minimum 40000 -Maximum 50000
+    New-Item -ItemType Directory -Force -Path $profile | Out-Null
+    # The temporary profile is intentionally empty: no credentials or user
+    # settings are copied. The distinct port also prevents backend IPC reuse.
+    $envCommand = "`$env:TSPOTIFY_DATA_DIR='$profile\\data'; `$env:TSPOTIFY_CACHE_DIR='$profile\\cache'; `$env:TSPOTIFY_CONFIG_DIR='$profile\\config'; `$env:TSPOTIFY_PORT='$port'; & wt.exe " + (($launchArgs | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ' ')
+    $started = Start-Process -FilePath $pwsh -ArgumentList '-NoLogo','-NoExit','-Command',$envCommand -PassThru
+} else {
+    $started = Start-Process -FilePath $wt.Source -ArgumentList $launchArgs -PassThru
+}
 Start-Sleep -Seconds 2
 $terminal = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
     Where-Object { $_.MainWindowHandle -ne 0 -and $_.StartTime -ge $started.StartTime } |
@@ -127,6 +145,8 @@ $manifest = [pscustomobject]@{
     selection = 'Enter in launcher'
     powershell_version = $version
     acceptance_scope = if ([version]$version -ge [version]'7.7.0') { 'full' } else { 'limited-older-powershell' }
+    isolated_profile = [bool]$IsolatedProfile
+    isolated_port = $port
     terminal_process_id = $started.Id
     captured = $frames
     note = 'Frames require visual inspection; this script does not claim acceptance from capture alone.'
