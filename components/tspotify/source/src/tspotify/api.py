@@ -491,7 +491,18 @@ class Spotify:
         if self.backend and not self.external:
             self.backend._events()
         if self.backend and getattr(self.backend, "connection_error", None):
-            raise SpotifyError(self.backend.connection_error)
+            # Native AP playback is preferred, but an already-running
+            # official Spotify client is a supported remote fallback. Do not
+            # pretend it is native playback: switch only when Spotify reports
+            # an active external device and keep the error otherwise.
+            try:
+                fallback_device = self.select_device("auto")
+            except (SpotifyError, OSError, httpx.HTTPError):
+                fallback_device = None
+            if fallback_device:
+                self.on_status("Встроенное воспроизведение недоступно · использую Spotify Connect")
+            else:
+                raise SpotifyError(self.backend.connection_error)
         started = time.monotonic()
         if self.local_controls and getattr(self.backend, "local_load", False):
             queue = item.get("_queue_uris") if getattr(self.backend, "local_queue", False) else None

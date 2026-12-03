@@ -236,6 +236,38 @@ def test_auto_device_prefers_existing_logged_in_desktop_spotify(api):
     assert api.external and api.device_id == "desktop"
 
 
+def test_native_failure_falls_back_to_active_external_device(api):
+    statuses = []
+    api.on_status = statuses.append
+    api.backend = SimpleNamespace(
+        _events=lambda: None,
+        connection_error="native AP unavailable",
+        device_id="native",
+    )
+    def handler(req):
+        path = str(req.url)
+        if path.endswith("/me/player/devices"):
+            return httpx.Response(
+                200,
+                json={"devices": [{"id": "desktop", "name": "Spotify Desktop", "is_active": True}]},
+            )
+        if path.endswith("/me/player/play"):
+            return httpx.Response(204)
+        return httpx.Response(
+            200,
+            json={
+                "is_playing": True,
+                "item": {"id": "track", "name": "Song", "duration_ms": 1000},
+                "device": {"id": "desktop", "name": "Spotify Desktop", "volume_percent": 50},
+            },
+        )
+    mock(api, handler)
+    result = api.start({"id": "track", "name": "Song"})
+    assert "Song" in result
+    assert api.external and api.device_id == "desktop"
+    assert any("Spotify Connect" in message for message in statuses)
+
+
 def test_integrated_preference_does_not_hijack_existing_device(api):
     mock(api, lambda req: httpx.Response(200, json={"devices": [{"id": "other", "name": "Desktop"}]}))
     assert api.select_device("integrated") is None
