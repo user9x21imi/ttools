@@ -322,6 +322,9 @@ class Backend:
             if self.authorization_error:
                 self.close()
                 raise RuntimeError(self.authorization_error)
+            if self.connection_error:
+                self.close()
+                raise RuntimeError(self.connection_error)
             if self.authorizing.is_set():
                 deadline = max(deadline, self._authorization_started + 180)
             if time.monotonic() > deadline:
@@ -403,6 +406,15 @@ class Backend:
         self._query_tail = data[-3:]
 
     def _line(self, line):
+        # librespot retries several access points internally. Once it emits
+        # this terminal message, keeping the process alive only makes the
+        # transport queue appear hung; the TUI can continue in Web API mode
+        # while the next explicit backend restart retries the connection.
+        if re.search(r"Tried too many access points", line, re.I):
+            self.connection_error = (
+                "Spotify native playback не установил AP-сессию: исчерпаны доступные access points. "
+                "Web API и интерфейс продолжают работать; credentials не изменены."
+            )
         match = re.search(r"Browse to: (https://accounts\.spotify\.com/authorize\?[^\s\x1b]+)", line)
         if match and self.on_authorize:
             self.authorizing.set()

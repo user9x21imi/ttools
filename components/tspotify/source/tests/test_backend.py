@@ -154,6 +154,13 @@ def test_log_reader_surfaces_login5_connect_failure():
     assert "login5/AP" in backend.connection_error
 
 
+def test_reader_surfaces_exhausted_access_points_without_waiting_for_timeout():
+    backend = Backend()
+    backend._line("2026-12-03T11:07:18Z ERROR librespot_core::session: Tried too many access points")
+    assert backend.connection_error
+    assert "исчерпаны доступные access points" in backend.connection_error
+
+
 def test_volume_acknowledgement_does_not_jump_back_to_stale_cached_value():
     backend = Backend()
     backend._snapshot_time = time.monotonic()
