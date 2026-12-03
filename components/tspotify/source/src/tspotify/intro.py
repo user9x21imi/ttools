@@ -9,7 +9,9 @@ import textwrap
 from . import __version__
 
 DURATION = 2.0
-READY_HOLD = 3.0
+# Keep one short frame for the ready-state handoff; a multi-second hold made
+# the splash an artificial startup delay after the engine had already joined.
+READY_HOLD = 0.15
 FPS = 15
 TAGLINE = "Музыка задаёт пространство"
 MODES = {"dots": "Braille / точки", "ascii": "ASCII", "blocks": "Полутона"}

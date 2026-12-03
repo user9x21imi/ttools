@@ -48,7 +48,7 @@ def test_generator_returns_transparent_background_and_two_visual_forms():
 
 def test_intro_uses_brief_fifteen_fps_interval():
     assert 1.5 <= DURATION <= 2.5
-    assert 2.0 <= READY_HOLD <= 4.0
+    assert 0.05 <= READY_HOLD <= 0.5
     assert 1 <= FPS <= 20
 
 
