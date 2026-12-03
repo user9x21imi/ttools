@@ -47,6 +47,7 @@ class GoLibrespotBackend:
         self._reader = None
         self._port = int(os.environ.get("TSPOTIFY_GOLIBRESPOT_PORT", "3678"))
         self._base = f"http://127.0.0.1:{self._port}"
+        self._reauthorization_thread = None
 
     @staticmethod
     def configured() -> bool:
@@ -138,6 +139,10 @@ class GoLibrespotBackend:
     def alive(self):
         return bool(self.process and self.process.poll() is None)
 
+    def ready(self):
+        """Return true only when the local daemon control API is reachable."""
+        return self.alive() and self._get("/") is not None
+
     def close(self):
         self._stop.set()
         if self.process and self.process.poll() is None:
@@ -147,6 +152,41 @@ class GoLibrespotBackend:
             except subprocess.TimeoutExpired:
                 self.process.kill()
         self.process = None
+
+    def restart(self):
+        """Reconnect the daemon without touching either credential store."""
+        self.close()
+        self.connection_error = None
+        self.authorization_url = None
+        self.start(quiet=True)
+        return True
+
+    def begin_reauthorization(self):
+        """Start a user-requested reconnect in the background.
+
+        go-librespot owns its separate interactive credential store.  A retry
+        never removes or replaces it; the daemon decides whether the existing
+        credential is usable and emits a new authorization URL when required.
+        The URL is surfaced to the TUI and is opened only by the explicit A
+        key handler.
+        """
+        if self._reauthorization_thread and self._reauthorization_thread.is_alive():
+            return False
+        self.playback_authorization_required = False
+        self.connection_error = None
+
+        def reconnect():
+            try:
+                self.restart()
+            except BaseException as error:
+                self.connection_error = str(error)
+                self.playback_authorization_required = True
+
+        self._reauthorization_thread = threading.Thread(
+            target=reconnect, name="tspotify-go-librespot-reauthorization", daemon=True
+        )
+        self._reauthorization_thread.start()
+        return True
 
     def load_track(self, uri, context_uri=None, position_ms=0, uris=None):
         body = {"uri": context_uri or uri}
