@@ -148,6 +148,27 @@ def test_windows_and_mac_refuse_mixed_loopback_without_dedicated_channel(monkeyp
     assert not capture.thread.is_alive()
 
 
+def test_windows_auto_selects_only_spotify_named_loopback(monkeypatch):
+    import sys
+    import time
+    from types import SimpleNamespace
+    from tspotify import audio
+
+    monkeypatch.setattr(audio.platform, "system", lambda: "Windows")
+    monkeypatch.delenv("TSPOTIFY_SPOTIFY_LOOPBACK", raising=False)
+    fake = SimpleNamespace(name="Spotify Dedicated Loopback", id="spotify-loopback")
+    monkeypatch.setitem(sys.modules, "soundcard", SimpleNamespace(all_microphones=lambda include_loopback=True: [fake]))
+    capture = audio.Audio(source=lambda: False)
+    try:
+        deadline = time.monotonic() + 1
+        while "локальный поток Spotify" not in capture.status and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert "локальный поток Spotify" in capture.status
+    finally:
+        capture.close()
+    assert not capture.thread.is_alive()
+
+
 def test_cover_uses_a_sufficient_resolution_without_downloading_the_largest_image():
     images = [{"url": "big", "width": 640}, {"url": "medium", "width": 300}, {"url": "thumb", "width": 64}]
     assert art.image_url(images, 256) == "medium"
