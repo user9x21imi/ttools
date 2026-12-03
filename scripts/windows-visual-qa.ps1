@@ -2,6 +2,7 @@ param(
     [string]$OutputRoot = (Join-Path (Get-Location) 'artifacts\visual-qa'),
     [int[]]$CaptureAfterSeconds = @(0, 1, 3, 5, 8, 12),
     [string]$PwshPath = '',
+    [switch]$AllowOlderPwsh,
     [switch]$KeepOpen
 )
 
@@ -39,6 +40,15 @@ function Activate-Terminal([System.Diagnostics.Process]$process) {
     Start-Sleep -Milliseconds 250
 }
 
+function Send-LauncherSelection {
+    # Windows Terminal hosts pwsh in a tab, so the child process may not own the
+    # top-level HWND. Re-activate the newest terminal immediately before input.
+    $hostProcess = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
+        Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
+    if ($hostProcess) { Activate-Terminal $hostProcess }
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+}
+
 function Capture-Desktop([string]$path) {
     $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
     $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
@@ -51,14 +61,18 @@ $existing = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match
 if ($existing) { throw 'An existing ttools session is already running; close it and rerun this harness so the captured run is unambiguous.' }
 $pwsh = if ($PwshPath) { (Resolve-Path $PwshPath -ErrorAction Stop).Path } else { (Get-Command pwsh -ErrorAction Stop).Source }
 $version = & $pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
-if ([version]$version -lt [version]'7.7.0') { throw "PowerShell 7.7.0 or newer is required for this acceptance run; resolved $version at $pwsh." }
+if ([version]$version -lt [version]'7.7.0' -and -not $AllowOlderPwsh) { throw "PowerShell 7.7.0 or newer is required for this acceptance run; resolved $version at $pwsh. Use -AllowOlderPwsh only for explicitly limited fallback evidence." }
 $started = Start-Process -FilePath $pwsh -ArgumentList '-NoLogo','-NoExit','-Command','ttools' -PassThru
 Start-Sleep -Seconds 2
 $terminal = Get-TerminalProcess
 if (-not $terminal) { throw 'The ordinary PowerShell ttools session did not expose a window.' }
 Activate-Terminal $terminal
 # The launcher opens with the first application selected; Enter is the only selection action.
-[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+Send-LauncherSelection
+Start-Sleep -Milliseconds 700
+# A second bounded send handles terminals that consume the first key while
+# transferring focus from the launcher host to its child tab.
+Send-LauncherSelection
 
 $frames = [System.Collections.Generic.List[object]]::new()
 $startedAt = [DateTimeOffset]::UtcNow
@@ -74,6 +88,8 @@ foreach ($offset in $CaptureAfterSeconds) {
 $manifest = [pscustomobject]@{
     command = 'ttools'
     selection = 'Enter in launcher'
+    powershell_version = $version
+    acceptance_scope = if ([version]$version -ge [version]'7.7.0') { 'full' } else { 'limited-older-powershell' }
     terminal_process_id = $started.Id
     captured = $frames
     note = 'Frames require visual inspection; this script does not claim acceptance from capture alone.'

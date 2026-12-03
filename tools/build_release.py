@@ -55,15 +55,17 @@ def build(output,platforms=PLATFORMS,handoff=None):
                     for folder in ('wheels','runtime'):
                         if app=='ttelegram' and folder=='runtime' and target_platform=='windows-x86_64':continue
                         shutil.rmtree(root/'components'/app/folder,ignore_errors=True)
-            if target_platform=='windows-x86_64':
-                native=root/'components/ttelegram/runtime/windows-native'
-                if not (native/'files.json').is_file():raise RuntimeError('Run tools/download_windows_telegram.py before building Windows')
-            else:
+            windows_telegram = target_platform=='windows-x86_64' and (root/'components/ttelegram/runtime/windows-native/files.json').is_file()
+            if target_platform=='windows-x86_64' and not windows_telegram:
+                # The suite is componentized: a missing optional preview package must
+                # not prevent a Windows update of tspotify/tthings/TVPN.
+                shutil.rmtree(root/'components/ttelegram',ignore_errors=True)
+            elif target_platform!='windows-x86_64':
                 shutil.rmtree(root/'components/ttelegram/runtime',ignore_errors=True)
             inventory={p.relative_to(root).as_posix():digest(p) for p in sorted(root.rglob('*')) if p.is_file()}
             manifest={'schema_version':1,'app_id':'ttools','version':__version__,
-                      'platform':target_platform,'complete_suite_supported':target_platform in ('linux-x86_64','windows-x86_64'),
-                      'unsupported_components':[] if target_platform in ('linux-x86_64','windows-x86_64') else ['ttelegram'],
+                      'platform':target_platform,'complete_suite_supported':target_platform=='linux-x86_64' or (target_platform=='windows-x86_64' and windows_telegram),
+                      'unsupported_components':([] if windows_telegram else ['ttelegram']) if target_platform=='windows-x86_64' else ([] if target_platform=='linux-x86_64' else ['ttelegram']),
                       'files':inventory}
             (root/'bundle.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
             verify_bundle(root)

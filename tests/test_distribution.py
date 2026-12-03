@@ -105,18 +105,20 @@ class DistributionTests(unittest.TestCase):
             self.assertEqual(list((prefix/'releases').iterdir()),[])
             with d.locked(prefix):pass
 
-    def test_suite_refuses_downgrading_a_newer_native_vpn(self):
+    def test_suite_preserves_newer_native_vpn_while_refreshing_suite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);bundle=fixture(root/'bundle');prefix=root/'prefix';old_release=root/'previous'
             vpn=old_release/'apps/tvpn';vpn.mkdir(parents=True)
             (vpn/'VERSION').write_text('2.0.0')
-            old={'version':'8.0.0','release':str(old_release)}
+            (vpn/'marker.txt').write_text('native')
+            d.atomic_json(old_release/'apps.local.json',{'apps':[{'id':'tvpn','name':'tvpn','version':'2.0.0','command':['native-vpn'],'env':{},'update_owner':'tvpn','suite_managed':True}]})
+            old={'version':'8.0.0','release':str(old_release),'platform':d.platform_id()}
             d.atomic_json(prefix/'state.json',old)
-            with patch.object(suite,'linux_prerequisites'),patch.object(suite,'stop_previous_background_apps') as stop:
-                with self.assertRaisesRegex(RuntimeError,'refusing to downgrade'):
-                    suite.install(bundle,prefix,selected=['tvpn'],shortcuts=False)
-                stop.assert_not_called()
-            self.assertEqual(json.loads((prefix/'state.json').read_text(encoding='utf-8')),old)
+            with patch.object(suite,'linux_prerequisites'),patch.object(suite,'stop_previous_background_apps'),patch.object(suite,'install_component'):
+                state=suite.install(bundle,prefix,selected=['tvpn'],shortcuts=False)
+            catalog=json.loads((Path(state['release'])/'apps.local.json').read_text(encoding='utf-8'))
+            self.assertEqual(catalog['apps'][0]['version'],'2.0.0')
+            self.assertEqual((Path(state['release'])/'apps/tvpn/marker.txt').read_text(),'native')
 
     @unittest.skipIf(os.name=='nt','The fixture deliberately bypasses launcher dependency installation')
     def test_success_repeat_install_and_rollback(self):

@@ -192,7 +192,9 @@ def stop_previous_background_apps(state):
             if os.name=='nt':
                 run([dest/'bootstrap/python.exe','-c',NATIVE_TRAMPOLINE,dest/'manage.py','stop','--prefix',dest],env=env)
             else:
-                run([sys.executable,dest/'manage.py','--prefix',dest,'--stop-only'],env=env)
+                # The manager's action is positional; --stop-only was an obsolete
+                # interface and made an otherwise healthy suite update fail.
+                run([sys.executable,dest/'manage.py','stop','--prefix',dest],env=env)
         elif app['id']=='tspotify':
             run([*app['command'],'stop','--timeout','15'],env=env)
             # Demo has no control endpoint; its managed runtime lock still excludes updates.
@@ -232,10 +234,17 @@ def install(bundle,prefix,selected=APP_IDS,allow_partial=False,defer_system=Fals
         if old and old.get('build_id')==build_id and old.get('options')==options:
             print('Suite already installed; no files changed.')
             return old
+        preserved = {}
         if old and 'tvpn' in proposed['install']:
             installed_vpn=Path(old['release'])/'apps/tvpn/VERSION'
             if installed_vpn.is_file() and version_key(installed_vpn.read_text(encoding='utf-8').strip())>version_key(proposed['versions']['tvpn']):
-                raise RuntimeError('This suite contains an older TVPN than the installed native update; refusing to downgrade the protected backend')
+                # A suite refresh must not downgrade the independently maintained
+                # native VPN. Carry the newer component and its launcher entry into
+                # the new release while allowing all other selected apps to update.
+                old_catalog=Path(old['release'])/'apps.local.json'
+                if old_catalog.is_file():
+                    preserved['tvpn']=next((x for x in json.loads(old_catalog.read_text(encoding='utf-8')).get('apps',[]) if x.get('id')=='tvpn'),None)
+                proposed['install'].remove('tvpn')
         stop_previous_background_apps(old)
         release=prefix/'releases'/build_id
         if release.exists():
@@ -255,6 +264,11 @@ def install(bundle,prefix,selected=APP_IDS,allow_partial=False,defer_system=Fals
                 apps.append({'id':app,'name':app,'version':proposed['versions'][app],
                              'command':command,'env':env,'update_owner':'ttools' if app!='tvpn' else 'tvpn',
                              'suite_managed':True})
+            if preserved.get('tvpn'):
+                source_vpn=Path(old['release'])/'apps/tvpn'
+                target_vpn=release/'apps/tvpn'
+                if source_vpn.is_dir(): shutil.copytree(source_vpn,target_vpn)
+                apps.append(preserved['tvpn'])
             atomic_json(release/'apps.local.json',{'schema_version':1,'apps':apps})
             state={'schema_version':1,'version':manifest['version'],'build_id':build_id,'release':str(release),
                    'python':str(launcher_python),'platform':target,'complete':proposed['complete'] and not (defer_system and 'tvpn' in proposed['install']),

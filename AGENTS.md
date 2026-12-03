@@ -174,7 +174,9 @@ software and does not change Computer Use or Orca infrastructure. The harness st
 a fresh PowerShell window, runs the ordinary `ttools` command with no arguments, sends
 only the launcher selection key, captures timestamped desktop frames and writes a
 JSON manifest under `artifacts/visual-qa/`. Use `-KeepOpen` when further interaction
-is needed. Open every relevant PNG and analyze the actual pixels for splash residue,
+is needed. Full acceptance requires PowerShell 7.7+; when that exact executable is
+unavailable, `-AllowOlderPwsh` permits limited evidence and records the actual version
+without changing the user's environment. Open every relevant PNG and analyze the actual pixels for splash residue,
 stale cells, dirty-region damage, flicker, transparency, layout and input effects.
 Capturing files without opening and analyzing them is not visual verification. This
 fallback is Windows-only and preserves the same acceptance rule: `ttools` first, then
