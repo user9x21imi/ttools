@@ -84,6 +84,11 @@ def main():
     try: p.close(force=True)
     except Exception: pass
     rms = after_space
+    spotify_audio_session_seen = bool(AudioUtilities) and any(
+        __import__('psutil').Process(pid).name().lower() == 'spotify_player.exe'
+        for pid in audio_session_pids_after
+        if __import__('psutil').pid_exists(pid)
+    )
     result = {
         'host': 'ConPTY', 'command': 'ttools', 'selection': 'Enter',
         'player_frame_s': round(player_at - enter, 3) if player_at else None,
@@ -93,16 +98,15 @@ def main():
         'after_space_rms_mean': float(np.mean(after_space)) if after_space else 0.0,
         'audio_delta': (float(np.mean(after_space)) - float(np.mean(baseline))) if after_space and baseline else 0.0,
         'capture_error': capture_error,
-        'real_audio_confirmed': bool(rms and max(rms) > 0.002),
+        # A non-zero speaker loopback can come from any application.  It is
+        # evidence of system output only; real tSpotify playback requires a
+        # process-bound Windows Audio Session for spotify_player.
+        'real_audio_confirmed': bool(rms and max(rms) > 0.002 and spotify_audio_session_seen),
         'login5_ap_error_seen': any('login5' in x.lower() or 'service unavailable' in x.lower() for x in chunks),
         'native_backend_process_seen': engine_seen_at_player,
         'audio_session_pids_at_player': audio_session_pids,
         'audio_session_pids_after_space': audio_session_pids_after,
-        'spotify_player_audio_session_seen': any(
-            __import__('psutil').Process(pid).name().lower() == 'spotify_player.exe'
-            for pid in audio_session_pids
-            if __import__('psutil').pid_exists(pid)
-        ) if AudioUtilities else False,
+        'spotify_player_audio_session_seen': spotify_audio_session_seen,
         'tail': ''.join(chunks)[-1200:],
     }
     out = Path('artifacts/playback-audit'); out.mkdir(parents=True, exist_ok=True)
