@@ -17,10 +17,12 @@ def test_explicit_runtime_override_is_used(monkeypatch, tmp_path):
     assert found_dlls == dlls
 
 
-def test_missing_override_does_not_report_nonexistent_runtime(monkeypatch, tmp_path):
+def test_missing_override_falls_back_to_bundled_runtime(monkeypatch, tmp_path):
     monkeypatch.setenv("TSPOTIFY_GOLIBRESPOT", str(tmp_path / "missing.exe"))
     monkeypatch.setenv("TSPOTIFY_INSTALL_PREFIX", str(tmp_path / "missing-prefix"))
 
     found, _ = GoLibrespotBackend.runtime_path()
 
-    assert found is None
+    assert found is not None
+    assert found.name == "go-librespot.exe"
+    assert "windows-go-librespot" in str(found)
