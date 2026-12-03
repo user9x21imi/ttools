@@ -156,16 +156,40 @@ class Audio:
 
     def capture_dedicated_loopback(self):
         # A default speaker loopback contains every system sound. It is not a
-        # Spotify spectrum and must never be presented as one. The channel is
-        # therefore opt-in and must be routed to Spotify alone by the user.
+        # Spotify spectrum and must never be presented as one. Prefer an
+        # explicitly configured channel, otherwise accept only a loopback
+        # device whose name identifies Spotify/tSpotify.
         configured = os.environ.get("TSPOTIFY_SPOTIFY_LOOPBACK")
         if not configured:
-            self.status = "нужен отдельный канал Spotify · TSPOTIFY_SPOTIFY_LOOPBACK"
-            return
-        import soundcard as sc
-
-        candidates = sc.all_microphones(include_loopback=True)
-        device = next((item for item in candidates if configured in (item.name, str(item.id))), None)
+            try:
+                import soundcard as sc
+                candidates = sc.all_microphones(include_loopback=True)
+            except (ImportError, OSError, RuntimeError):
+                self.status = "нужен отдельный канал Spotify · TSPOTIFY_SPOTIFY_LOOPBACK"
+                return
+            device = next(
+                (
+                    item
+                    for item in candidates
+                    if any(
+                        marker in (item.name or "").casefold()
+                        for marker in ("spotify", "tspotify")
+                    )
+                ),
+                None,
+            )
+            if device is None:
+                self.status = "нужен отдельный канал Spotify · TSPOTIFY_SPOTIFY_LOOPBACK"
+                return
+            configured = device.name
+        else:
+            try:
+                import soundcard as sc
+                candidates = sc.all_microphones(include_loopback=True)
+            except (ImportError, OSError, RuntimeError):
+                self.status = "loopback Spotify недоступен"
+                return
+            device = next((item for item in candidates if configured in (item.name, str(item.id))), None)
         if device is None:
             self.status = "loopback Spotify недоступен"
             return
