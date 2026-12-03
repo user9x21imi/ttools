@@ -114,6 +114,28 @@ def test_playback_authorization_waits_for_explicit_tui_approval(monkeypatch):
     assert opened == [url]
 
 
+def test_reauthorization_restores_native_credentials_when_restart_fails(monkeypatch):
+    native = paths.BACKEND_CACHE / "credentials.json"
+    native.write_text('{"username":"cached","auth_data":"opaque"}', encoding="utf-8")
+    web_api = paths.TOKEN_FILE
+    web_api.write_text('{"access_token":"web-api-token"}', encoding="utf-8")
+
+    backend = Backend()
+    monkeypatch.setattr(backend, "close", lambda: None)
+
+    def fail_restart(*, quiet=False):
+        raise RuntimeError("playback OAuth unavailable")
+
+    monkeypatch.setattr(backend, "start", fail_restart)
+    assert backend.begin_reauthorization()
+    thread = backend._reauthorization_thread
+    thread.join(timeout=1)
+    assert not thread.is_alive()
+    assert native.read_text(encoding="utf-8") == '{"username":"cached","auth_data":"opaque"}'
+    assert web_api.read_text(encoding="utf-8") == '{"access_token":"web-api-token"}'
+    assert backend.authorization_error == "playback OAuth unavailable"
+
+
 def test_playback_config_uses_separate_builtin_client():
     """Playback must not reuse the Web API developer client identity."""
     config = playback_config(external=False, ap_transport="ap_port = 443\n")
