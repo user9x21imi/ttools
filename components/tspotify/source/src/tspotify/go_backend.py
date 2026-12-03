@@ -142,6 +142,7 @@ class GoLibrespotBackend:
                     self.on_authorize(self.authorization_url)
             if "login" in line.lower() and any(x in line.lower() for x in ("invalid", "failed", "error")):
                 self.connection_error = "go-librespot не завершил playback-авторизацию"
+                self.playback_authorization_required = True
 
     def _get(self, path):
         try:
