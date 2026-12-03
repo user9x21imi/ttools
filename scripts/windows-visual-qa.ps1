@@ -28,6 +28,7 @@ public static class TToolsVisualQaNative {
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $runDir = Join-Path $OutputRoot $stamp
 New-Item -ItemType Directory -Force -Path $runDir | Out-Null
+$qaTitle = "TTools Visual QA $stamp"
 $started = $null
 
 function Get-TerminalProcess {
@@ -46,10 +47,9 @@ function Activate-Terminal([System.Diagnostics.Process]$process) {
 }
 
 function Send-LauncherSelection {
-    # Windows Terminal hosts pwsh in a tab, so the child process may not own the
-    # top-level HWND. Re-activate the newest terminal immediately before input.
-    $hostProcess = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
-        Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
+    # Windows Terminal hosts pwsh in a tab; use only the uniquely titled QA
+    # window, never the newest global/user window.
+    $hostProcess = $script:terminal
     if ($hostProcess) { Activate-Terminal $hostProcess }
     [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
 }
@@ -130,20 +130,27 @@ if ($IsolatedProfile) {
     ) | Set-Content -Encoding UTF8 $startupScript
     $wtExecutable = if ($wt.PSObject.Properties['Source']) { $wt.Source } else { $wt.FullName }
     $startupCommand = "& '$startupScript'"
-    $started = Start-Process -FilePath $wtExecutable -ArgumentList '-w','new','pwsh.exe','-NoLogo','-NoExit','-Command',$startupCommand -PassThru
+    $started = Start-Process -FilePath $wtExecutable -ArgumentList '-w','new','--title',$qaTitle,'pwsh.exe','-NoLogo','-NoExit','-Command',$startupCommand -PassThru
 } else {
     $started = Start-Process -FilePath $wt.Source -ArgumentList $launchArgs -PassThru
 }
 Start-Sleep -Seconds 2
-$terminal = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
-    Where-Object { $_.MainWindowHandle -ne 0 -and $_.StartTime -ge $started.StartTime } |
-    Sort-Object StartTime -Descending | Select-Object -First 1
-if (-not $terminal) { $terminal = Get-TerminalProcess }
+$terminal = Get-Process -Id $started.Id -ErrorAction SilentlyContinue |
+    Where-Object { $_.ProcessName -eq 'WindowsTerminal' -and $_.MainWindowHandle -ne 0 }
+if (-not $terminal) {
+    $terminal = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
+        Where-Object { $_.MainWindowHandle -ne 0 -and $_.StartTime -ge $started.StartTime } |
+        Sort-Object StartTime -Descending | Select-Object -First 1
+}
+if (-not $terminal) {
+    $terminal = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
+        Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq $qaTitle } |
+        Sort-Object StartTime -Descending | Select-Object -First 1
+}
 if (-not $terminal) { throw 'The ordinary PowerShell ttools session did not expose a window.' }
+$script:terminal = $terminal
 Activate-Terminal $terminal
-$captureWindow = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
-    Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
-if (-not $captureWindow) { $captureWindow = $terminal }
+$captureWindow = $terminal
 # The launcher opens with the first application selected; Enter is the only selection action.
 Send-LauncherSelection
 Start-Sleep -Milliseconds 700
