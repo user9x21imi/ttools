@@ -15,6 +15,7 @@ import sys
 import tarfile
 import threading
 import time
+import webbrowser
 import zipfile
 from pathlib import Path
 
@@ -178,6 +179,8 @@ class Backend:
         self._query_tail = ""
         self.authorizing = threading.Event()
         self.authorization_error = None
+        self.authorization_url = None
+        self.authorization_approved = threading.Event()
         self._authorization_started = 0.0
         self.reader_thread = None
         self.observe_connect = True
@@ -425,6 +428,20 @@ class Backend:
                 self.authorization_error = str(error)
             finally:
                 self.authorizing.clear()
+
+    def queue_authorization(self, url):
+        """Expose playback OAuth to the TUI and wait for explicit approval."""
+        self.authorization_url = url
+        self.authorization_approved.clear()
+        self.authorization_approved.wait(timeout=180)
+
+    def approve_authorization(self):
+        url = self.authorization_url
+        if not url:
+            return False
+        self.authorization_approved.set()
+        self.authorization_url = None
+        return bool(webbrowser.open(url, new=2))
         # Runtime logs go to the engine cache, so stream the log too via playback().
 
     def read_native_state(self):
@@ -687,6 +704,7 @@ class Backend:
 
     def close(self):
         self.stopped.set()
+        self.authorization_approved.set()
         if self.pty:
             try:
                 self.pty.close(force=True)

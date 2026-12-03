@@ -92,6 +92,28 @@ def test_browser_handoff_is_marked_busy_and_errors_are_propagated():
     assert not backend.authorizing.is_set()
 
 
+def test_playback_authorization_waits_for_explicit_tui_approval(monkeypatch):
+    import threading
+
+    backend = Backend()
+    opened = []
+    monkeypatch.setattr(backend, "authorization_approved", threading.Event())
+    monkeypatch.setattr(module := __import__("tspotify.backend", fromlist=["webbrowser"]), "webbrowser", type(
+        "Browser", (), {"open": staticmethod(lambda url, new=2: opened.append(url) or True)}
+    ))
+    url = "https://accounts.spotify.com/authorize?state=test"
+    worker = threading.Thread(target=backend.queue_authorization, args=(url,))
+    worker.start()
+    deadline = time.monotonic() + 1
+    while backend.authorization_url != url and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert worker.is_alive()
+    assert backend.approve_authorization()
+    worker.join(timeout=1)
+    assert not worker.is_alive()
+    assert opened == [url]
+
+
 def test_playback_config_uses_separate_builtin_client():
     """Playback must not reuse the Web API developer client identity."""
     config = playback_config(external=False, ap_transport="ap_port = 443\n")

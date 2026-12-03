@@ -200,6 +200,8 @@ class App:
         self.items = []
         self.selected = 0
         self.notice = "Готово · / — поиск, ? — все клавиши"
+        if getattr(getattr(API, "backend", None), "authorization_url", None):
+            self.notice = "Playback требует авторизации · A — открыть Spotify"
         self.running = True
         self.volume = getattr(API, "current_volume", 0)
         self.volume_local_until = 0.0
@@ -2486,6 +2488,12 @@ class App:
     def key(self, k):
         if k in ("\x03", "\x11"):
             self.running = False
+            return
+        if k in ("a", "A") and getattr(getattr(API, "backend", None), "authorization_url", None):
+            if API.backend.approve_authorization():
+                self.notice = "Открыта авторизация Spotify · ожидаю подтверждение…"
+            else:
+                self.notice = "Не удалось открыть авторизацию Spotify"
             return
         if k == curses.KEY_MOUSE:
             self.mouse()

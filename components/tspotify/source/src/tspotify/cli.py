@@ -270,30 +270,12 @@ def run(args):
                 startup_status[0] = message
 
             def create_backend():
-                return Backend(
-                    muted=args.muted,
-                    on_authorize=lambda url: engine_authorize(
-                        url,
-                        qr=args.qr,
-                        ready=lambda: api.backend.ready(),
-                        quiet=show_startup,
-                        status=update_startup_status,
-                    ),
-                )
+                return Backend(muted=args.muted, on_authorize=lambda url: api.backend.queue_authorization(url))
 
             if args.device == "auto":
                 api.backend_factory = create_backend
             if not api.external:
-                backend = Backend(
-                    muted=args.muted,
-                    on_authorize=lambda url: engine_authorize(
-                        url,
-                        qr=args.qr,
-                        ready=lambda: backend.ready(),
-                        quiet=show_startup,
-                        status=update_startup_status,
-                    ),
-                )
+                backend = Backend(muted=args.muted, on_authorize=lambda url: backend.queue_authorization(url))
                 api.backend = backend
 
             def start_spotify():
@@ -333,7 +315,11 @@ def run(args):
                     error = ui.startup_screen(
                         screen,
                         start_spotify,
-                        status=lambda: startup_status[0],
+                        status=lambda: (
+                            "Playback требует авторизации · A — открыть Spotify"
+                            if backend and backend.authorization_url
+                            else startup_status[0]
+                        ),
                         cancel=backend.close if backend else None,
                     )
                     if error:
