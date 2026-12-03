@@ -502,8 +502,11 @@ class App:
             self.pending.discard(key)
             if key == "poll" and not error and self.transport_queue:
                 backend = getattr(API, "backend", None)
-                if getattr(API, "local_controls", False) or (
-                    backend is not None and backend.ready()
+                if getattr(API, "local_controls", False) or backend is None or (
+                    # Older/injected backends may not expose readiness.  A
+                    # transport command is still safe to submit; the API
+                    # worker owns the retry/connection boundary.
+                    not hasattr(backend, "ready") or backend.ready()
                 ):
                     self.command(*self.transport_queue.popleft())
             if key.startswith("prefetch:"):
@@ -2183,7 +2186,7 @@ class App:
         backend = getattr(API, "backend", None)
         if backend is not None and not getattr(API, "local_controls", False):
             try:
-                if not backend.ready():
+                if hasattr(backend, "ready") and not backend.ready():
                     self.transport_queue.append(args)
                     self.notice = "Плеер подключается… команда выполнится автоматически"
                     return
