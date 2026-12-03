@@ -131,7 +131,7 @@ def test_remote_connect_does_not_capture_any_local_audio(monkeypatch):
 
 
 @pytest.mark.parametrize("system", ["Windows", "Darwin"])
-def test_windows_and_mac_use_a_safe_loopback_fallback_when_no_dedicated_channel(monkeypatch, system):
+def test_windows_and_mac_refuse_mixed_loopback_without_dedicated_channel(monkeypatch, system):
     import time
     from tspotify import audio
 
@@ -140,9 +140,9 @@ def test_windows_and_mac_use_a_safe_loopback_fallback_when_no_dedicated_channel(
     capture = audio.Audio()
     try:
         deadline = time.monotonic() + 1
-        while "loopback" not in capture.status and "нужен отдельный" not in capture.status and time.monotonic() < deadline:
+        while "нужен отдельный" not in capture.status and time.monotonic() < deadline:
             time.sleep(0.01)
-        assert "Spotify" in capture.status or "loopback" in capture.status or "подключ" in capture.status
+        assert "нужен отдельный канал Spotify" in capture.status
     finally:
         capture.close()
     assert not capture.thread.is_alive()
