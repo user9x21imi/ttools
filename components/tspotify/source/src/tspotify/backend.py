@@ -294,7 +294,10 @@ audio_cache = true
             self.master = master
         self.reader_thread = threading.Thread(target=self._read, daemon=True, name="spotify-engine-output")
         self.reader_thread.start()
-        deadline = time.monotonic() + 75
+        # Native startup is deliberately bounded.  The TUI is already
+        # available while this worker connects, so a dead/unreachable Spotify
+        # AP must not leave the transport queue looking hung for minutes.
+        deadline = time.monotonic() + 20
         while not self.ready() or self.authorizing.is_set():
             if self.stopped.is_set():
                 raise RuntimeError("Запуск встроенного плеера отменён")
@@ -306,7 +309,7 @@ audio_cache = true
             if time.monotonic() > deadline:
                 self.close()
                 raise RuntimeError(
-                    "Встроенный плеер не подключился к Spotify за 75 секунд. Проверьте доступ к сети; сохранённый вход не сброшен."
+                    "Встроенный плеер не подключился к Spotify за 20 секунд. Проверьте доступ к сети; сохранённый вход не сброшен."
                 )
             if self.process and self.process.poll() is not None:
                 raise RuntimeError("Spotify engine завершился при запуске. Выполните tspotify doctor")
