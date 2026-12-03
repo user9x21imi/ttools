@@ -183,6 +183,13 @@ def test_reader_surfaces_exhausted_access_points_without_waiting_for_timeout():
     assert "исчерпаны доступные access points" in backend.connection_error
 
 
+def test_reader_classifies_rejected_playback_credentials_separately():
+    backend = Backend()
+    backend._line("ERROR login5 failed: INVALID_CREDENTIALS")
+    assert backend.playback_authorization_required
+    assert "playback credentials" in backend.connection_error
+
+
 def test_volume_acknowledgement_does_not_jump_back_to_stale_cached_value():
     backend = Backend()
     backend._snapshot_time = time.monotonic()

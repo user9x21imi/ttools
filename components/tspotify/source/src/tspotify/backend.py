@@ -173,6 +173,7 @@ class Backend:
         self.failure_at = 0.0
         self.failure_signature = None
         self.connection_error = None
+        self.playback_authorization_required = False
         self._base = {}
         self._snapshot_time = 0.0
         self.output_tail = ""
@@ -409,6 +410,13 @@ class Backend:
         self._query_tail = data[-3:]
 
     def _line(self, line):
+        if re.search(r"INVALID_CREDENTIALS|invalid credentials|login5.*(?:401|403)", line, re.I):
+            self.playback_authorization_required = True
+            self.connection_error = (
+                "Spotify отклонил playback credentials. Откройте авторизацию playback в tSpotify; "
+                "очередь остановлена, Web API credentials не изменены."
+            )
+            return
         # librespot retries several access points internally. Once it emits
         # this terminal message, keeping the process alive only makes the
         # transport queue appear hung; the TUI can continue in Web API mode

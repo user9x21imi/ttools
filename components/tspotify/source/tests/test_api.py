@@ -274,6 +274,17 @@ def test_integrated_preference_does_not_hijack_existing_device(api):
     assert not api.external
 
 
+def test_rejected_playback_credentials_do_not_fall_back_to_connect(api):
+    api.backend = SimpleNamespace(
+        _events=lambda: None,
+        connection_error="Spotify отклонил playback credentials",
+        playback_authorization_required=True,
+    )
+    with pytest.raises(SpotifyError, match="playback credentials"):
+        api.start({"id": "track", "name": "Song"})
+    assert not api.external
+
+
 @pytest.mark.parametrize("status", [401, 403, 404, 500])
 def test_http_failures_are_visible_not_success_messages(api, status):
     mock(api, lambda req: httpx.Response(status, json={"error": {"message": "denied"}}))

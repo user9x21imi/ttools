@@ -491,6 +491,8 @@ class Spotify:
         if self.backend and not self.external:
             self.backend._events()
         if self.backend and getattr(self.backend, "connection_error", None):
+            if getattr(self.backend, "playback_authorization_required", False):
+                raise SpotifyError(self.backend.connection_error)
             # Native AP playback is preferred, but an already-running
             # official Spotify client is a supported remote fallback. Do not
             # pretend it is native playback: switch only when Spotify reports
