@@ -57,6 +57,24 @@ function Capture-Desktop([string]$path) {
     finally { $graphics.Dispose(); $bitmap.Dispose() }
 }
 
+function Stop-OwnedTree([int]$rootId) {
+    $all = @(Get-CimInstance Win32_Process)
+    $ids = [System.Collections.Generic.List[int]]::new()
+    [void]$ids.Add($rootId)
+    $changed = $true
+    while ($changed) {
+        $changed = $false
+        foreach ($item in $all) {
+            if ($ids.Contains([int]$item.ParentProcessId) -and -not $ids.Contains([int]$item.ProcessId)) {
+                [void]$ids.Add([int]$item.ProcessId); $changed = $true
+            }
+        }
+    }
+    foreach ($id in ($ids | Sort-Object -Descending)) {
+        Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+    }
+}
+
 $existing = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'ttools\.cmd|ttools\\.*launcher' }
 if ($existing) { throw 'An existing ttools session is already running; close it and rerun this harness so the captured run is unambiguous.' }
 $pwsh = if ($PwshPath) { (Resolve-Path $PwshPath -ErrorAction Stop).Path } else { (Get-Command pwsh -ErrorAction Stop).Source }
@@ -98,5 +116,5 @@ $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 (Join-Path $run
 Write-Output (Join-Path $runDir 'manifest.json')
 
 if (-not $KeepOpen -and $started -and -not $started.HasExited) {
-    try { $started.CloseMainWindow() | Out-Null } catch { }
+    Stop-OwnedTree $started.Id
 }
