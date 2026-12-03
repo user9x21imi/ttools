@@ -235,7 +235,10 @@ class Backend:
         config = f'''client_id = "d420a117a32841c2b3474932e49fb54b"
 login_redirect_uri = "http://127.0.0.1:8989/login"
 client_port = {paths.PORT}
-ap_port = 443
+# Let librespot's AP resolver choose the current access-point/port.  A fixed
+# 443 forced the Windows client onto an AP path that can accept TCP but never
+# completes the native Spotify session; resolver-selected 4070/443 fallback is
+# required for current Spotify infrastructure.
 app_refresh_duration_in_ms = 1000
 playback_refresh_duration_in_ms = 0
 enable_streaming = "{"Never" if self.external else "Always"}"

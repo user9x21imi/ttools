@@ -214,7 +214,7 @@ def test_zero_volume_keeps_engine_system_stream_muted(monkeypatch):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX PTY startup harness")
-def test_integrated_start_uses_reachable_ap_port_and_keeps_boot_silent(monkeypatch):
+def test_integrated_start_leaves_ap_port_to_resolver_and_keeps_boot_silent(monkeypatch):
     from tspotify import backend as module
 
     backend = Backend(muted=True)
@@ -232,7 +232,7 @@ def test_integrated_start_uses_reachable_ap_port_and_keeps_boot_silent(monkeypat
     try:
         backend.start()
         config = (paths.BACKEND_CONFIG / "app.toml").read_text()
-        assert "ap_port = 443" in config
+        assert "ap_port" not in config
         assert "custom_queue = false" in config
         assert "volume = 0" in config
         assert calls == [("pause",), ("volume", 0)]
