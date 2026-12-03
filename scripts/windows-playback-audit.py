@@ -43,7 +43,10 @@ def main():
             if player_at is None and ('NOW PLAYING' in clean or 'PLAYER MODE' in clean):
                 player_at = stamp
                 try:
-                    engine_seen_at_player = any('spotify_player' in (x.info.get('name') or '').lower() for x in __import__('psutil').process_iter(['name']))
+                    engine_seen_at_player = any(
+                        any(name in (x.info.get('name') or '').lower() for name in ('spotify_player', 'go-librespot'))
+                        for x in __import__('psutil').process_iter(['name'])
+                    )
                 except Exception: pass
                 if AudioUtilities:
                     try:
@@ -85,7 +88,7 @@ def main():
     except Exception: pass
     rms = after_space
     spotify_audio_session_seen = bool(AudioUtilities) and any(
-        __import__('psutil').Process(pid).name().lower() == 'spotify_player.exe'
+        any(name in __import__('psutil').Process(pid).name().lower() for name in ('spotify_player.exe', 'go-librespot.exe'))
         for pid in audio_session_pids_after
         if __import__('psutil').pid_exists(pid)
     )
@@ -100,7 +103,7 @@ def main():
         'capture_error': capture_error,
         # A non-zero speaker loopback can come from any application.  It is
         # evidence of system output only; real tSpotify playback requires a
-        # process-bound Windows Audio Session for spotify_player.
+        # Process-bound Windows Audio Session for either native backend.
         'real_audio_confirmed': bool(rms and max(rms) > 0.002 and spotify_audio_session_seen),
         'login5_ap_error_seen': any('login5' in x.lower() or 'service unavailable' in x.lower() for x in chunks),
         'native_backend_process_seen': engine_seen_at_player,
