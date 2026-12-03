@@ -155,6 +155,16 @@ Python invocation, and direct executable invocation do not satisfy acceptance.
 
 Codex accepts only when report, relevant Git diff/status and verification evidence agree. Delegate focused corrections, integration, commits and PR operations to OpenCode when available; otherwise Codex performs them directly under the owner's standing authorization. Do not silently overwrite unrelated changes or merge/push without the task's required authorization. A blocked Worker is not a reason to block implementation.
 
+## 9.2 Mandatory visual QA
+
+Every user-facing tTools change must be tested as a normal user through a fresh PowerShell session: enter only `ttools`, wait for the launcher, select the target application inside the launcher, and inspect the actual rendered result. Direct Python, executable, demo, `--app`, and no-splash launches do not satisfy acceptance.
+
+After every significant change, Codex must update the installed Windows suite, capture and inspect sequential frames for cold and repeat launch, launcher-to-splash and splash-to-application transitions, mode changes, resize/fullscreen, cover art, timeline, spectrum, rapid input, and exit. A screenshot is evidence only when its visual content has been opened and analyzed for stale cells, frame overlap, flicker, buffer damage, transparency regressions, and input/render defects. When the visual surface is unavailable, the result must remain `IMPLEMENTED`/`TESTED` and must not be called `VISUALLY VERIFIED` or `ACCEPTED`.
+
+Maintain a lightweight reusable visual-regression script or harness where practical, including frame capture and startup timing. Add an automated regression test for every discovered lifecycle/dirty-render bug, including splash/Fastfetch residue over Player Mode. Keep real playback, UI-only behavior, and externally unavailable Spotify states explicitly separated in evidence.
+
+Use the status vocabulary `IMPLEMENTED`, `TESTED`, `VISUALLY VERIFIED`, and `ACCEPTED`; never assign a stronger status while visible defects or required unverified scenarios remain. Continue the development loop after each finding: implement, build/install, launch normally, capture, inspect, correct, repeat, integrate, and proceed to the next unfinished requirement.
+
 ## 10. Repository placement and persistence
 
 Store this exact policy at `AGENTS.md` in the Git repository root (discover the root with `git rev-parse --show-toplevel` in the actual checkout). The source of truth is the versioned repository, not a personal Downloads directory or a single disposable Orca worktree. Commit the instruction file separately through an OpenCode worker when authorized. Preserve existing project rules by merging non-conflicting guidance rather than blindly overwriting it.
