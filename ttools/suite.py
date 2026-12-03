@@ -83,7 +83,7 @@ def install_component(app,release,defer_system=False):
             # without user-managed environment variables.
             native_runtime = bundle/'runtime/windows-go-librespot'
             if os.name == 'nt' and native_runtime.is_dir():
-                shutil.copytree(native_runtime, dest/'runtime', dirs_exist_ok=True)
+                shutil.copytree(native_runtime, dest/'runtime/windows-go-librespot', dirs_exist_ok=True)
             command=[str(py),'-m','tspotify']
             env['TSPOTIFY_INSTALL_PREFIX']=str(dest)
             run([*command,'verify-runtime'])
