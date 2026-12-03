@@ -229,6 +229,8 @@ def install(bundle,prefix,selected=APP_IDS,allow_partial=False,defer_system=Fals
     with locked(prefix):
         state_path=prefix/'state.json'
         old=json.loads(state_path.read_text(encoding='utf-8')) if state_path.is_file() else None
+        if old and version_key(old.get('version','0.0.0'))>version_key(manifest['version']):
+            raise RuntimeError(f"refusing to downgrade suite {old['version']} to {manifest['version']}")
         build_id=manifest['version']+'-'+digest(bundle/'bundle.json')[:12]
         options={'components':list(selected),'allow_partial':allow_partial,'defer_system':defer_system,'shortcuts':shortcuts}
         if old and old.get('build_id')==build_id and old.get('options')==options:

@@ -120,6 +120,15 @@ class DistributionTests(unittest.TestCase):
             self.assertEqual(catalog['apps'][0]['version'],'2.0.0')
             self.assertEqual((Path(state['release'])/'apps/tvpn/marker.txt').read_text(),'native')
 
+    def test_suite_rejects_older_release_before_stopping_apps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);bundle=fixture(root/'bundle','1.0.0');prefix=root/'prefix'
+            d.atomic_json(prefix/'state.json',{'version':'2.0.0','release':str(root/'previous')})
+            with patch.object(suite,'stop_previous_background_apps') as stop:
+                with self.assertRaisesRegex(RuntimeError,'refusing to downgrade suite'):
+                    suite.install(bundle,prefix,selected=['tthings'],shortcuts=False)
+                stop.assert_not_called()
+
     @unittest.skipIf(os.name=='nt','The fixture deliberately bypasses launcher dependency installation')
     def test_success_repeat_install_and_rollback(self):
         with tempfile.TemporaryDirectory(prefix='Путь с пробелами ') as tmp:
