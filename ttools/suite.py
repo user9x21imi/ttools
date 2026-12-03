@@ -78,6 +78,12 @@ def install_component(app,release,defer_system=False):
         else:
             py=create_venv(dest/'venv')
             install_pip(py,str(source))
+            # Keep the optional Windows native playback runtime beside the
+            # installed tSpotify package so the application can discover it
+            # without user-managed environment variables.
+            native_runtime = bundle/'runtime/windows-go-librespot'
+            if os.name == 'nt' and native_runtime.is_dir():
+                shutil.copytree(native_runtime, dest/'runtime', dirs_exist_ok=True)
             command=[str(py),'-m','tspotify']
             env['TSPOTIFY_INSTALL_PREFIX']=str(dest)
             run([*command,'verify-runtime'])
