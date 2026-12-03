@@ -8,7 +8,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if (-not $IsWindows) { throw 'This fallback visual QA harness is Windows-only.' }
+$windowsHost = ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT)
+if (-not $windowsHost) { throw 'This fallback visual QA harness is Windows-only.' }
+$OutputRoot = [IO.Path]::GetFullPath($OutputRoot)
 
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
@@ -93,7 +95,18 @@ if (-not $wt) {
     $wtPath = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\wt.exe'
     if (Test-Path $wtPath) { $wt = Get-Item $wtPath }
 }
+if (-not $wt) {
+    $terminalPackage = Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue |
+        Sort-Object Version -Descending | Select-Object -First 1
+    if ($terminalPackage -and $terminalPackage.InstallLocation) {
+        $wtPath = Join-Path $terminalPackage.InstallLocation 'wt.exe'
+        if (Test-Path $wtPath) { $wt = Get-Item $wtPath }
+    }
+}
 if (-not $wt) { throw 'Windows Terminal (wt.exe) is required for an isolated visual QA window.' }
+$ttools = Get-Command ttools.cmd -ErrorAction SilentlyContinue
+if (-not $ttools) { throw 'The installed ttools command is not available in the QA shell PATH.' }
+$ttoolsDir = Split-Path $ttools.Source -Parent
 # Force a new top-level Windows Terminal window. Starting pwsh directly can be
 # absorbed into an already-open user's tab, making screenshots and cleanup
 # ambiguous.
@@ -106,8 +119,18 @@ if ($IsolatedProfile) {
     New-Item -ItemType Directory -Force -Path $profile | Out-Null
     # The temporary profile is intentionally empty: no credentials or user
     # settings are copied. The distinct port also prevents backend IPC reuse.
-    $envCommand = "`$env:TSPOTIFY_DATA_DIR='$profile\\data'; `$env:TSPOTIFY_CACHE_DIR='$profile\\cache'; `$env:TSPOTIFY_CONFIG_DIR='$profile\\config'; `$env:TSPOTIFY_PORT='$port'; & wt.exe " + (($launchArgs | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ' ')
-    $started = Start-Process -FilePath $pwsh -ArgumentList '-NoLogo','-NoExit','-Command',$envCommand -PassThru
+    $startupScript = Join-Path $runDir 'isolated-start.ps1'
+    @(
+        "`$env:PATH = '$ttoolsDir;' + `$env:PATH"
+        "`$env:TSPOTIFY_DATA_DIR = '$profile\\data'"
+        "`$env:TSPOTIFY_CACHE_DIR = '$profile\\cache'"
+        "`$env:TSPOTIFY_CONFIG_DIR = '$profile\\config'"
+        "`$env:TSPOTIFY_PORT = '$port'"
+        'ttools'
+    ) | Set-Content -Encoding UTF8 $startupScript
+    $wtExecutable = if ($wt.PSObject.Properties['Source']) { $wt.Source } else { $wt.FullName }
+    $startupCommand = "& '$startupScript'"
+    $started = Start-Process -FilePath $wtExecutable -ArgumentList '-w','new','pwsh.exe','-NoLogo','-NoExit','-Command',$startupCommand -PassThru
 } else {
     $started = Start-Process -FilePath $wt.Source -ArgumentList $launchArgs -PassThru
 }
