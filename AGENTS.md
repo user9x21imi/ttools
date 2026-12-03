@@ -149,6 +149,11 @@ After every product code/config/docs change that affects the product, the worker
 
 A worker report must be compact and include: task/worker ID, completed/blocked/failed status, changed paths and commit IDs (if authorized), actual model/provider and fallback transitions, commands and pass/fail evidence, outstanding risks, and confirmation that no paid or hidden-router model was used. Redact secrets and personal host paths. Return bounded excerpts only where they prove a result.
 
+For every future Windows change, acceptance must use a fresh PowerShell session,
+enter only `ttools` with no arguments, wait for the launcher, and select the
+target application inside the launcher. `--app`, demo/no-splash flags, direct
+Python invocation, and direct executable invocation do not satisfy acceptance.
+
 Codex accepts only when report, relevant Git diff/status and verification evidence agree. Delegate focused corrections, integration, commits and PR operations to OpenCode. Do not silently overwrite unrelated changes or merge/push without the task's required authorization. A blocked worker is not a reason to take over implementation.
 
 ## 10. Repository placement and persistence

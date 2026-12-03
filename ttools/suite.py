@@ -123,6 +123,7 @@ def install_component(app,release,defer_system=False):
 def _write_shortcuts(prefix,shortcuts=True):
     root=Path(__file__).resolve().parents[1]
     runner=prefix/'runner.py'
+    state_path=prefix/'state.json'
     runner.write_text('''import json,os,sys
 from pathlib import Path
 prefix=Path(__file__).resolve().parent
@@ -141,9 +142,14 @@ except (OSError,ValueError,RuntimeError) as error:
     if not shortcuts:return
     if os.name=='nt':
         commands=prefix/'bin';commands.mkdir(exist_ok=True)
+        # Use the release's isolated launcher runtime. The global Python
+        # installation may be upgraded independently (or crash in native
+        # extensions), and must not be part of the user's ttools startup path.
+        state=json.loads(state_path.read_text(encoding='utf-8'))
+        launcher_python=state['python']
         for app in ('ttools',*APP_IDS):
             args='' if app=='ttools' else '--app '+app+' '
-            (commands/(app+'.cmd')).write_text('@echo off\r\nchcp 65001 >nul\r\n"'+sys.executable+'" "'+str(runner)+'" '+args+'%*\r\n',encoding='utf-8')
+            (commands/(app+'.cmd')).write_text('@echo off\r\nchcp 65001 >nul\r\n"'+launcher_python+'" "'+str(runner)+'" '+args+'%*\r\n',encoding='utf-8')
         # Update the user PATH, never the system PATH.
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER,'Environment',0,winreg.KEY_READ|winreg.KEY_WRITE) as key:
