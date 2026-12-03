@@ -95,6 +95,24 @@ def doctor():
     print("Fonts: use your normal monospace font; --ascii disables Unicode artwork.")
 
 
+def playback_login(qr=False):
+    """Re-authorize only native playback, preserving the Web API login."""
+    paths.prepare()
+    credentials = paths.BACKEND_CACHE / "credentials.json"
+    if credentials.exists():
+        backup = credentials.with_name(
+            f"credentials.json.previous-{time.strftime('%Y%m%d-%H%M%S')}"
+        )
+        shutil.copy2(credentials, backup)
+        credentials.unlink()
+    backend = Backend(on_authorize=lambda url: engine_authorize(url, qr=qr))
+    try:
+        backend.start(quiet=False)
+        print("Native playback authorization completed; credentials saved separately.")
+    finally:
+        backend.close()
+
+
 def parser():
     value = argparse.ArgumentParser(prog="tspotify", description="Spotify in your terminal, drawn with dots.")
     value.add_argument("--version", action="version", version="tspotify " + __version__)
@@ -113,6 +131,10 @@ def parser():
     login_parser.add_argument(
         "--qr", dest="login_qr", action="store_true", help="show QR; paste the callback URL from your phone"
     )
+    playback_login = sub.add_parser(
+        "playback-login", help="re-authorize native playback without changing Web API login"
+    )
+    playback_login.add_argument("--qr", dest="playback_qr", action="store_true")
     shortcuts_parser = sub.add_parser(
         "install-shortcuts", help="enable KDE F7-F12 controls while the client runs"
     )
@@ -202,6 +224,9 @@ def run(args):
         return
     if args.command == "login":
         auth.login(qr=args.qr or args.login_qr)
+        return
+    if args.command == "playback-login":
+        playback_login(qr=args.playback_qr)
         return
     if args.command is None:
         from .updates import offer

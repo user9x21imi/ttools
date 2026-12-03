@@ -11,6 +11,28 @@ def test_doctor_does_not_print_credentials(capsys, monkeypatch):
     assert "access_token" not in output
 
 
+def test_playback_login_backs_up_native_credentials_only(tmp_path, monkeypatch):
+    from tspotify import paths
+
+    native = tmp_path / "credentials.json"
+    native.write_text('{"username":"user","auth_data":"private"}', encoding="utf-8")
+    token = tmp_path / "web-token.json"
+    token.write_text('{"access_token":"private"}', encoding="utf-8")
+    monkeypatch.setattr(paths, "BACKEND_CACHE", tmp_path)
+    monkeypatch.setattr(paths, "prepare", lambda: None)
+
+    class FakeBackend:
+        def __init__(self, **kwargs): pass
+        def start(self, quiet=False): pass
+        def close(self): pass
+
+    monkeypatch.setattr(cli, "Backend", FakeBackend)
+    cli.playback_login()
+    assert not native.exists()
+    assert list(tmp_path.glob("credentials.json.previous-*"))
+    assert token.read_text(encoding="utf-8") == '{"access_token":"private"}'
+
+
 def test_engine_is_stopped_when_frontend_initialization_fails(monkeypatch):
     calls = []
 
