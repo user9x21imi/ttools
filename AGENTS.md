@@ -165,6 +165,21 @@ Maintain a lightweight reusable visual-regression script or harness where practi
 
 Use the status vocabulary `IMPLEMENTED`, `TESTED`, `VISUALLY VERIFIED`, and `ACCEPTED`; never assign a stronger status while visible defects or required unverified scenarios remain. Continue the development loop after each finding: implement, build/install, launch normally, capture, inspect, correct, repeat, integrate, and proceed to the next unfinished requirement.
 
+### 9.3 Windows fallback capture and input harness
+
+When Computer Use native capture/input is unavailable, use the repository script
+`scripts/windows-visual-qa.ps1`. It uses only PowerShell 7, .NET `System.Drawing`,
+Win32 window activation, and `System.Windows.Forms.SendKeys`; it installs no extra
+software and does not change Computer Use or Orca infrastructure. The harness starts
+a fresh PowerShell window, runs the ordinary `ttools` command with no arguments, sends
+only the launcher selection key, captures timestamped desktop frames and writes a
+JSON manifest under `artifacts/visual-qa/`. Use `-KeepOpen` when further interaction
+is needed. Open every relevant PNG and analyze the actual pixels for splash residue,
+stale cells, dirty-region damage, flicker, transparency, layout and input effects.
+Capturing files without opening and analyzing them is not visual verification. This
+fallback is Windows-only and preserves the same acceptance rule: `ttools` first, then
+application selection inside the launcher.
+
 ## 10. Repository placement and persistence
 
 Store this exact policy at `AGENTS.md` in the Git repository root (discover the root with `git rev-parse --show-toplevel` in the actual checkout). The source of truth is the versioned repository, not a personal Downloads directory or a single disposable Orca worktree. Commit the instruction file separately through an OpenCode worker when authorized. Preserve existing project rules by merging non-conflicting guidance rather than blindly overwriting it.
