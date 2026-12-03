@@ -114,9 +114,36 @@ class DirtyRegions:
             self._regions.append((int(y), int(x), int(height), int(width)))
 
     def take(self):
-        regions = self._regions
+        regions = list(self._regions)
         self._regions = []
-        return regions
+        merged = []
+        for region in regions:
+            y, x, height, width = region
+            current = (y, x, y + height, x + width)
+            changed = True
+            while changed:
+                changed = False
+                for index, other in enumerate(merged):
+                    oy, ox, obottom, oright = other
+                    # Adjacent rectangles can be emitted as one terminal
+                    # write without leaving a gap between escape sequences.
+                    if not (
+                        current[2] < oy
+                        or obottom < current[0]
+                        or current[3] < ox
+                        or oright < current[1]
+                    ):
+                        current = (
+                            min(current[0], oy),
+                            min(current[1], ox),
+                            max(current[2], obottom),
+                            max(current[3], oright),
+                        )
+                        merged.pop(index)
+                        changed = True
+                        break
+            merged.append(current)
+        return [(y, x, bottom - y, right - x) for y, x, bottom, right in merged]
 
     def __bool__(self):
         return bool(self._regions)

@@ -28,3 +28,11 @@ def test_dirty_regions_are_consumed_once():
     assert regions
     assert regions.take() == [(1, 2, 3, 4)]
     assert not regions
+
+
+def test_dirty_regions_merge_overlapping_and_adjacent_cells():
+    regions = DirtyRegions()
+    regions.add(1, 2, 3, 4)
+    regions.add(3, 5, 2, 4)
+    regions.add(20, 1, 1, 2)
+    assert regions.take() == [(1, 2, 4, 7), (20, 1, 1, 2)]
