@@ -1,0 +1,26 @@
+from pathlib import Path
+
+from tspotify.go_backend import GoLibrespotBackend
+
+
+def test_explicit_runtime_override_is_used(monkeypatch, tmp_path):
+    binary = tmp_path / "go-librespot.exe"
+    dlls = tmp_path / "dlls"
+    binary.write_bytes(b"runtime")
+    dlls.mkdir()
+    monkeypatch.setenv("TSPOTIFY_GOLIBRESPOT", str(binary))
+    monkeypatch.setenv("TSPOTIFY_GOLIBRESPOT_DLL_DIR", str(dlls))
+
+    found, found_dlls = GoLibrespotBackend.runtime_path()
+
+    assert found == binary
+    assert found_dlls == dlls
+
+
+def test_missing_override_does_not_report_nonexistent_runtime(monkeypatch, tmp_path):
+    monkeypatch.setenv("TSPOTIFY_GOLIBRESPOT", str(tmp_path / "missing.exe"))
+    monkeypatch.setenv("TSPOTIFY_INSTALL_PREFIX", str(tmp_path / "missing-prefix"))
+
+    found, _ = GoLibrespotBackend.runtime_path()
+
+    assert found is None
