@@ -2911,4 +2911,16 @@ def startup_screen(screen, start, *, status=None, cancel=None):
         raise
     if done.is_set():
         worker.join(timeout=0.1)
+    # The intro owns a separate curses frame and may have painted Fastfetch
+    # artwork over cells that the first App frame does not touch.  Invalidate
+    # the physical terminal before handing control to App so no splash cells
+    # can survive the transition (especially over cover art and dirty regions).
+    try:
+        screen.erase()
+        screen.noutrefresh()
+        curses.doupdate()
+    except curses.error:
+        # A terminal that cannot refresh during teardown will be cleared by
+        # the next full App frame; do not make startup fail for that.
+        pass
     return result["error"]

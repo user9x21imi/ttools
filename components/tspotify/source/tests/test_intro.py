@@ -120,11 +120,25 @@ def test_startup_screen_starts_engine_and_returns_its_error(monkeypatch):
     class Screen:
         size = (24, 80)
 
+        def __init__(self):
+            self.erases = 0
+            self.refreshes = 0
+            self.nrefreshes = 0
+
         def getmaxyx(self):
             return self.size
 
         def addnstr(self, *args):
             pass
+
+        def erase(self):
+            self.erases += 1
+
+        def refresh(self):
+            self.refreshes += 1
+
+        def noutrefresh(self):
+            self.nrefreshes += 1
 
         def get_wch(self):
             raise curses.error
@@ -144,7 +158,10 @@ def test_startup_screen_starts_engine_and_returns_its_error(monkeypatch):
     monkeypatch.setattr(intro_module, "READY_HOLD", 0)
     calls = []
 
-    error = ui.startup_screen(Screen(), lambda: calls.append("engine-ready"))
+    screen = Screen()
+    error = ui.startup_screen(screen, lambda: calls.append("engine-ready"))
 
     assert error is None
     assert calls == ["engine-ready"]
+    assert screen.nrefreshes == 1
+    assert screen.erases >= 1
