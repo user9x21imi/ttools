@@ -202,6 +202,8 @@ class App:
         self.notice = "Готово · / — поиск, ? — все клавиши"
         if getattr(getattr(API, "backend", None), "authorization_url", None):
             self.notice = "Playback требует авторизации · A — открыть Spotify"
+        elif getattr(getattr(API, "backend", None), "playback_authorization_required", False):
+            self.notice = "Playback-авторизация отклонена · A — авторизовать заново"
         self.running = True
         self.volume = getattr(API, "current_volume", 0)
         self.volume_local_until = 0.0
@@ -2494,6 +2496,12 @@ class App:
                 self.notice = "Открыта авторизация Spotify · ожидаю подтверждение…"
             else:
                 self.notice = "Не удалось открыть авторизацию Spotify"
+            return
+        if k in ("a", "A") and getattr(getattr(API, "backend", None), "playback_authorization_required", False):
+            if API.backend.begin_reauthorization():
+                self.notice = "Запрашиваю playback-авторизацию · A — открыть Spotify"
+            else:
+                self.notice = "Playback-авторизация уже запускается…"
             return
         if k == curses.KEY_MOUSE:
             self.mouse()

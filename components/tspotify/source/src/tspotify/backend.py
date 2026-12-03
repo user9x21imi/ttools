@@ -182,6 +182,8 @@ class Backend:
         self.authorization_error = None
         self.authorization_url = None
         self.authorization_approved = threading.Event()
+        self._reauthorization_backup = None
+        self._reauthorization_thread = None
         self._authorization_started = 0.0
         self.reader_thread = None
         self.observe_connect = True
@@ -450,6 +452,43 @@ class Backend:
         self.authorization_approved.set()
         self.authorization_url = None
         return bool(webbrowser.open(url, new=2))
+
+    def begin_reauthorization(self):
+        """Restart only the native engine and request its playback OAuth flow."""
+        if self._reauthorization_thread and self._reauthorization_thread.is_alive():
+            return False
+        if self.authorization_url:
+            return False
+        credentials = paths.BACKEND_CACHE / "credentials.json"
+        backup = None
+        if credentials.exists():
+            backup = credentials.with_name(
+                f"credentials.json.previous-{time.strftime('%Y%m%d-%H%M%S')}"
+            )
+            shutil.copy2(credentials, backup)
+            credentials.unlink()
+        self._reauthorization_backup = backup
+        self.close()
+        self.stopped = threading.Event()
+        self.authorization_approved = threading.Event()
+        self.authorization_error = None
+        self.connection_error = None
+        self.playback_authorization_required = False
+        self.authorization_url = None
+
+        def restart():
+            try:
+                self.start(quiet=True)
+            except BaseException as error:
+                self.authorization_error = str(error)
+                if backup and backup.exists() and not credentials.exists():
+                    backup.replace(credentials)
+
+        self._reauthorization_thread = threading.Thread(
+            target=restart, name="tspotify-playback-reauthorization", daemon=True
+        )
+        self._reauthorization_thread.start()
+        return True
         # Runtime logs go to the engine cache, so stream the log too via playback().
 
     def read_native_state(self):
