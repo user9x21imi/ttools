@@ -237,12 +237,12 @@ class Backend:
         # allowing the AP TLS endpoint on 443.  Let librespot resolve the host,
         # but select the reachable transport on this platform.  POSIX keeps
         # the resolver's native port selection unchanged.
-        ap_transport = "ap_port = 443\n" if os.name == "nt" else ""
+        ap_transport = "ap_port = 80\n" if os.name == "nt" else ""
         config = f'''client_id = "d420a117a32841c2b3474932e49fb54b"
 login_redirect_uri = "http://127.0.0.1:8989/login"
 client_port = {paths.PORT}
 {ap_transport}# Let librespot resolve the current access point; Windows uses the
-# reachable TLS transport because native AP/4070 is blocked in this environment.
+# reachable AP transport because native AP/4070 and AP/443 do not complete here.
 app_refresh_duration_in_ms = 1000
 playback_refresh_duration_in_ms = 0
 enable_streaming = "{"Never" if self.external else "Always"}"
