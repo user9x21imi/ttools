@@ -92,6 +92,16 @@ def test_browser_handoff_is_marked_busy_and_errors_are_propagated():
     assert not backend.authorizing.is_set()
 
 
+def test_playback_config_uses_separate_builtin_client():
+    """Playback must not reuse the Web API developer client identity."""
+    import inspect
+    import tspotify.backend as module
+
+    source = inspect.getsource(module.Backend.start)
+    assert 'login_redirect_uri = "http://127.0.0.1:8989/ncspot_login"' in source
+    assert 'client_id = "d420a117a32841c2b3474932e49fb54b"' not in source
+
+
 def test_audio_error_cannot_confirm_playback():
     backend = Backend(muted=True)
     backend.failure = "track"

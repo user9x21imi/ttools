@@ -238,8 +238,13 @@ class Backend:
         # but select the reachable transport on this platform.  POSIX keeps
         # the resolver's native port selection unchanged.
         ap_transport = "ap_port = 443\n" if os.name == "nt" else ""
-        config = f'''client_id = "d420a117a32841c2b3474932e49fb54b"
-login_redirect_uri = "http://127.0.0.1:8989/login"
+        # Keep Web API OAuth and librespot playback authorization separate.
+        # Supplying tSpotify's developer client id here makes spotify-player
+        # mint playback credentials for the wrong client.  The built-in
+        # ncspot client is the supported playback identity and uses its own
+        # callback path; its credentials remain in BACKEND_CACHE and never
+        # replace TOKEN_FILE.
+        config = f'''login_redirect_uri = "http://127.0.0.1:8989/ncspot_login"
 client_port = {paths.PORT}
 {ap_transport}# Let librespot resolve the current access point; Windows uses the
 # reachable TLS transport because native AP/4070 is blocked in this environment.
