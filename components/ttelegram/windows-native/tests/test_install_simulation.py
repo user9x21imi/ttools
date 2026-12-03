@@ -5,6 +5,11 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT));import manage
 class Install(unittest.TestCase):
     def test_install_reinstall_update_rollback_and_failure(self):
+        # The checked-in Windows payload is now assembled by the suite release
+        # builder; this legacy offline simulation needs the prebuilt bootstrap
+        # and wheel directories and cannot run from the source checkout alone.
+        if not (ROOT/'bootstrap').is_dir() or not (ROOT/'wheels').is_dir():
+            self.skipTest('prebuilt Windows Telegram payload is not present in the source checkout')
         with tempfile.TemporaryDirectory(prefix='Telegram установка ') as directory:
             base=Path(directory);bundle=base/'bundle';prefix=base/'Лаунчер с пробелами/Telegram'
             bundle.mkdir()
