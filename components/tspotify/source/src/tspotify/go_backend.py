@@ -50,9 +50,31 @@ class GoLibrespotBackend:
         self._reauthorization_thread = None
 
     @staticmethod
-    def configured() -> bool:
-        value = os.environ.get("TSPOTIFY_GOLIBRESPOT")
-        return bool(value and Path(value).is_file())
+    def runtime_paths():
+        """Return the bundled runtime locations, with an explicit override first."""
+        override = os.environ.get("TSPOTIFY_GOLIBRESPOT")
+        if override:
+            binary = Path(override).expanduser()
+            yield binary, Path(os.environ.get("TSPOTIFY_GOLIBRESPOT_DLL_DIR", binary.parent / "runtime"))
+        prefix = os.environ.get("TSPOTIFY_INSTALL_PREFIX")
+        if prefix:
+            root = Path(prefix) / "runtime" / "windows-go-librespot"
+            yield root / "go-librespot.exe", root / "runtime"
+        # Source checkout layout, useful for local development and packaging.
+        root = Path(__file__).resolve().parents[3] / "runtime" / "windows-go-librespot"
+        yield root / "go-librespot.exe", root / "runtime"
+
+    @classmethod
+    def runtime_path(cls):
+        for binary, dll_dir in cls.runtime_paths():
+            if binary.is_file():
+                return binary, dll_dir
+        return None, None
+
+    @classmethod
+    def configured(cls) -> bool:
+        binary, _ = cls.runtime_path()
+        return os.name == "nt" and bool(binary)
 
     def _config_dir(self):
         value = os.environ.get("TSPOTIFY_GOLIBRESPOT_PROFILE")
@@ -76,15 +98,15 @@ class GoLibrespotBackend:
     def start(self, *, quiet=False):
         if os.name != "nt":
             raise RuntimeError("go-librespot backend доступен только на Windows")
-        binary = os.environ.get("TSPOTIFY_GOLIBRESPOT")
-        if not binary or not Path(binary).is_file():
+        binary, bundled_dll_dir = self.runtime_path()
+        if not binary:
             raise RuntimeError("Не найден Windows runtime go-librespot")
         env = os.environ.copy()
-        dll_dir = env.get("TSPOTIFY_GOLIBRESPOT_DLL_DIR")
+        dll_dir = env.get("TSPOTIFY_GOLIBRESPOT_DLL_DIR") or str(bundled_dll_dir)
         if dll_dir:
             env["PATH"] = dll_dir + os.pathsep + env.get("PATH", "")
         self.process = subprocess.Popen(
-            [binary, "--config_dir", str(self._config())],
+            [str(binary), "--config_dir", str(self._config())],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
