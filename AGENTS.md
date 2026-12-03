@@ -189,3 +189,14 @@ Store this exact policy at `AGENTS.md` in the Git repository root (discover the 
 Ensure the Master and every worker worktree contain the intended committed version; existing worktrees may need safe synchronization. Never overwrite dirty worktrees or discard unrelated changes to propagate policy. For OpenCode, global (`~/.config/opencode/AGENTS.md` or its effective platform/config location), project and nested instructions may combine; also inspect configured instruction sources and any applicable `CLAUDE.md` fallback. Resolve conflicting instructions explicitly. Start fresh sessions for initial adoption and after important changes. No personal absolute paths, credentials, private hostnames or machine-specific logs belong in this public project file.
 
 This policy guides agents but is not itself a security boundary or configuration change. Where supported, enforce the single-worker/no-subagent permissions and approved model routes technically; verify behavior rather than claiming the Markdown alone guarantees compliance.
+
+### 9.4 Continuous Windows Motion + Player Mode stage
+
+The Windows Motion + Player Mode work is one continuous stage. Preserve its checkpoint
+in `CHECKPOINT_WINDOWS_MOTION.md` and continue through implementation, deterministic
+VT/ConPTY checks, installation and the next available acceptance step; an intermediate
+commit, harness correction, or reversible host limitation is not completion. When a
+visible Windows Terminal surface is unavailable, use safe isolated terminal-frame
+evidence for rendering, input interruption, resize and timing, while keeping DWM
+transparency and real native playback explicitly unverified. Never close or capture a
+user-owned window or copy its credentials to make the stage appear accepted.
