@@ -17,6 +17,7 @@ def run_once(index):
     first_player = None
     peak_rss = 0
     cpu_samples = []
+    frames = []
     stop = threading.Event()
     def reader():
         while not stop.is_set():
@@ -50,7 +51,9 @@ def run_once(index):
             if after_enter and post_enter_first is None: post_enter_first = stamp
             if after_enter and first_player is None and ("NOW PLAYING" in ANSI.sub("", chunk) or "PLAYER MODE" in ANSI.sub("", chunk)):
                 first_player = stamp
+            clean = ANSI.sub("", chunk).replace("\r", "")
             out.append(chunk)
+            frames.append({"t": round(stamp - started, 3), "text": clean[-500:]})
             try:
                 root = psutil.Process(p.pid)
                 procs = [root] + root.children(recursive=True)
@@ -63,6 +66,20 @@ def run_once(index):
     cpu_start = tree_cpu()
     p.write("\r\n")
     drain(7.0, after_enter=True)
+    # Exercise the installed TUI without relying on a GUI window: F1 help,
+    # rapid transport input, resize, and reversible Player Mode transition.
+    p.write("\x1bOP")
+    drain(0.45, after_enter=True)
+    p.write("nn  ")
+    drain(0.45, after_enter=True)
+    p.setwinsize(32, 110)
+    drain(0.45, after_enter=True)
+    p.write("\x1bOR")
+    drain(0.55, after_enter=True)
+    p.write("\x1bOR")
+    drain(0.55, after_enter=True)
+    p.setwinsize(42, 140)
+    drain(0.45, after_enter=True)
     cpu_end = tree_cpu()
     cpu_wall = max(0.001, time.perf_counter() - before_enter)
     response = ANSI.sub("", "".join(out)).replace("\r", "")
@@ -79,6 +96,10 @@ def run_once(index):
         "enter_to_player_frame_s": round((first_player - before_enter) if first_player else elapsed, 3),
         "peak_rss_mb": round(peak_rss / 1024 / 1024, 1),
         "cpu_percent_tree_delta": round(max(0.0, cpu_end - cpu_start) / cpu_wall * 100, 1),
+        "help_seen": any("HELP" in f["text"] or "ПОМОЩ" in f["text"] for f in frames),
+        "resize_frames": sum("RESIZE" in f["text"] or "PLAYER" in f["text"] for f in frames),
+        "player_mode_seen": any("NOW PLAYING" in f["text"] or "PLAYER MODE" in f["text"] for f in frames),
+        "frames": frames[-40:],
         "elapsed_s": round(elapsed, 3),
         "launcher_seen": "ПРИЛОЖЕНИЯ" in response or "APPLICATION" in response,
         "spotify_seen": "tspotify" in response.lower() or "spotify" in response.lower(),
