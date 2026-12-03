@@ -14,6 +14,7 @@ from .api import RateLimited
 from .art import cover, thumbnail, image_url, cached_cover
 from .audio import Audio
 from .editorial import CellGrid, char_width, dissolve_image, ease_out, fit_text, text_width, wrap_text
+from .animation import FrameScheduler
 from .terminal import TerminalTitle
 
 curses = _vt.select()
@@ -2696,6 +2697,7 @@ class App:
     def run(self):
         last_poll = 0
         next_frame = 0
+        scheduler = FrameScheduler(idle_fps=8, active_fps=None)
         dirty = True
         mouse_tracking = False
         controls = None
@@ -2772,6 +2774,7 @@ class App:
                     self.submit("poll", cli, "get", "key", "playback")
                     last_poll = time.monotonic()
                 if now >= next_frame:
+                    frame_started = time.monotonic()
                     if dirty:
                         self.render()
                         dirty = False
@@ -2783,7 +2786,9 @@ class App:
                     if self.low_power:
                         interval = 1 / 12 if self.audio.enabled else 1 / 6
                     else:
-                        interval = 1 / 30 if self.audio.enabled or (motion_active and self.motion_enabled) else 1 / 8
+                        active = self.audio.enabled or (motion_active and self.motion_enabled)
+                        scheduler.observe(time.monotonic() - frame_started)
+                        interval = 1 / (scheduler.terminal_fps if active else scheduler.idle_fps)
                     next_frame = now + interval
                 timeout_max = 83 if self.low_power else 33
                 self.s.timeout(max(1, min(timeout_max, int((next_frame - time.monotonic()) * 1000))))
