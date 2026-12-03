@@ -17,6 +17,8 @@ using System.Runtime.InteropServices;
 public static class TToolsVisualQaNative {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
 }
 '@
 
@@ -49,11 +51,16 @@ function Send-LauncherSelection {
     [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
 }
 
-function Capture-Desktop([string]$path) {
-    $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
-    $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+function Capture-TerminalWindow([System.Diagnostics.Process]$process, [string]$path) {
+    if (-not $process -or $process.MainWindowHandle -eq 0) { throw 'The owned terminal window is not available for capture.' }
+    $rect = New-Object TToolsVisualQaNative+RECT
+    if (-not [TToolsVisualQaNative]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) { throw 'GetWindowRect failed.' }
+    $width = $rect.Right - $rect.Left
+    $height = $rect.Bottom - $rect.Top
+    if ($width -le 0 -or $height -le 0) { throw 'The terminal window has no captureable area.' }
+    $bitmap = New-Object System.Drawing.Bitmap $width, $height
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-    try { $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bitmap.Size) ; $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png) }
+    try { $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size) ; $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png) }
     finally { $graphics.Dispose(); $bitmap.Dispose() }
 }
 
@@ -85,6 +92,9 @@ Start-Sleep -Seconds 2
 $terminal = Get-TerminalProcess
 if (-not $terminal) { throw 'The ordinary PowerShell ttools session did not expose a window.' }
 Activate-Terminal $terminal
+$captureWindow = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
+    Where-Object { $_.MainWindowHandle -ne 0 } | Sort-Object StartTime -Descending | Select-Object -First 1
+if (-not $captureWindow) { $captureWindow = $terminal }
 # The launcher opens with the first application selected; Enter is the only selection action.
 Send-LauncherSelection
 Start-Sleep -Milliseconds 700
@@ -99,7 +109,8 @@ foreach ($offset in $CaptureAfterSeconds) {
     $wait = $offset - $elapsed
     if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]($wait * 1000)) }
     $file = Join-Path $runDir ('frame-{0:D2}s.png' -f $offset)
-    Capture-Desktop $file
+    Activate-Terminal $captureWindow
+    Capture-TerminalWindow $captureWindow $file
     $frames.Add([pscustomobject]@{ offset_seconds = $offset; captured_utc = [DateTimeOffset]::UtcNow; path = $file })
 }
 
