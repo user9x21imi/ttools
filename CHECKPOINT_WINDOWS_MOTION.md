@@ -23,5 +23,6 @@ Scope: current Windows-only GOAL, continued from commit `df057a0`.
 - Installed ConPTY timing after phase instrumentation: Player Mode at 3.65–3.69 s across three runs; CPU tree delta 16.4–17.5%, RAM peak 190.9–193.1 MB.
 - Installed ConPTY interaction pass: F1, rapid transport input, resize and F3 enter/exit produced expected VT markers; no Fastfetch residue marker overlapped Player Mode.
 - Playback boundary is explicit: login5/AP 503 is a native-session failure and must not trigger OAuth; only login5 401/403 exposes the reversible `A` playback-reauthorization path.
+- Isolated Core Audio audit: `spotify_player` process was present, but Windows Audio Session API reported no process-bound session before or after Space; device loopback RMS is therefore not attributable to tSpotify.
 - Fresh ordinary `ttools` acceptance with a safe visible test window.
 - Windows Terminal transparency/DWM and real native playback remain separate and unverified.

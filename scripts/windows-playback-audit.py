@@ -5,6 +5,14 @@ import numpy as np
 import soundcard as sc
 from winpty import PtyProcess
 
+try:
+    import sys
+    pycaw_path = os.environ.get('TSPOTIFY_PYCAW_PATH')
+    if pycaw_path: sys.path.insert(0, pycaw_path)
+    from pycaw.pycaw import AudioUtilities
+except Exception:
+    AudioUtilities = None
+
 ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
 
 def main():
@@ -22,6 +30,8 @@ def main():
     threading.Thread(target=reader, daemon=True).start()
     player_at = None
     engine_seen_at_player = False
+    audio_session_pids = []
+    audio_session_pids_after = []
     def drain(seconds):
         nonlocal player_at, engine_seen_at_player
         end = time.perf_counter() + seconds
@@ -35,6 +45,10 @@ def main():
                 try:
                     engine_seen_at_player = any('spotify_player' in (x.info.get('name') or '').lower() for x in __import__('psutil').process_iter(['name']))
                 except Exception: pass
+                if AudioUtilities:
+                    try:
+                        audio_session_pids = [s.Process.pid for s in AudioUtilities.GetAllSessions() if s.Process]
+                    except Exception: pass
     drain(1.5)
     enter = time.perf_counter(); p.write('\r\n'); drain(7)
     if player_at is not None:
@@ -59,6 +73,10 @@ def main():
                 while time.perf_counter() < end:
                     data = rec.record(numframes=1600)
                     after_space.append(float(np.sqrt(np.mean(np.square(data.astype(np.float64))))))
+                if AudioUtilities:
+                    try:
+                        audio_session_pids_after = [s.Process.pid for s in AudioUtilities.GetAllSessions() if s.Process]
+                    except Exception: pass
         except Exception as exc: capture_error = type(exc).__name__ + ': ' + str(exc)
     else:
         capture_error = 'no loopback matching default speaker'
@@ -78,6 +96,13 @@ def main():
         'real_audio_confirmed': bool(rms and max(rms) > 0.002),
         'login5_ap_error_seen': any('login5' in x.lower() or 'service unavailable' in x.lower() for x in chunks),
         'native_backend_process_seen': engine_seen_at_player,
+        'audio_session_pids_at_player': audio_session_pids,
+        'audio_session_pids_after_space': audio_session_pids_after,
+        'spotify_player_audio_session_seen': any(
+            __import__('psutil').Process(pid).name().lower() == 'spotify_player.exe'
+            for pid in audio_session_pids
+            if __import__('psutil').pid_exists(pid)
+        ) if AudioUtilities else False,
         'tail': ''.join(chunks)[-1200:],
     }
     out = Path('artifacts/playback-audit'); out.mkdir(parents=True, exist_ok=True)
