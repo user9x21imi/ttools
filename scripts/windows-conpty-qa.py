@@ -29,6 +29,13 @@ def run_once(index):
             except (EOFError, OSError):
                 break
     t = threading.Thread(target=reader, daemon=True); t.start()
+    def tree_cpu():
+        try:
+            root = psutil.Process(p.pid)
+            procs = [root] + root.children(recursive=True)
+            return sum(x.cpu_times().user + x.cpu_times().system for x in procs if x.is_running())
+        except (psutil.Error, OSError):
+            return 0.0
     try:
         root = psutil.Process(p.pid)
         for x in [root] + root.children(recursive=True): x.cpu_percent(None)
@@ -53,8 +60,11 @@ def run_once(index):
             except (psutil.Error, OSError): pass
     drain(1.5)
     before_enter = time.perf_counter()
+    cpu_start = tree_cpu()
     p.write("\r\n")
     drain(7.0, after_enter=True)
+    cpu_end = tree_cpu()
+    cpu_wall = max(0.001, time.perf_counter() - before_enter)
     response = ANSI.sub("", "".join(out)).replace("\r", "")
     p.write("\x11")
     drain(1.0)
@@ -68,7 +78,7 @@ def run_once(index):
         "enter_to_first_output_s": round((post_enter_first - before_enter) if post_enter_first else elapsed, 3),
         "enter_to_player_frame_s": round((first_player - before_enter) if first_player else elapsed, 3),
         "peak_rss_mb": round(peak_rss / 1024 / 1024, 1),
-        "mean_cpu_percent_sampled": round(sum(cpu_samples) / len(cpu_samples), 1) if cpu_samples else None,
+        "cpu_percent_tree_delta": round(max(0.0, cpu_end - cpu_start) / cpu_wall * 100, 1),
         "elapsed_s": round(elapsed, 3),
         "launcher_seen": "ПРИЛОЖЕНИЯ" in response or "APPLICATION" in response,
         "spotify_seen": "tspotify" in response.lower() or "spotify" in response.lower(),

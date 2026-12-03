@@ -20,5 +20,7 @@ Scope: current Windows-only GOAL, continued from commit `df057a0`.
 ## Remaining acceptance
 
 - VT/ConPTY frame capture and deterministic timing for Fastfetch → app → Player Mode, rapid input and resize.
+- Installed ConPTY timing currently shows Player Mode at 3.62–6.79 s; split launcher/input/player phases and repeat before changing product startup code.
+- Add a real process-tree CPU-time delta; instantaneous `cpu_percent` samples are not valid evidence.
 - Fresh ordinary `ttools` acceptance with a safe visible test window.
 - Windows Terminal transparency/DWM and real native playback remain separate and unverified.
