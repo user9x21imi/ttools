@@ -87,9 +87,17 @@ if ($existing) { throw 'An existing ttools session is already running; close it 
 $pwsh = if ($PwshPath) { (Resolve-Path $PwshPath -ErrorAction Stop).Path } else { (Get-Command pwsh -ErrorAction Stop).Source }
 $version = & $pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
 if ([version]$version -lt [version]'7.7.0' -and -not $AllowOlderPwsh) { throw "PowerShell 7.7.0 or newer is required for this acceptance run; resolved $version at $pwsh. Use -AllowOlderPwsh only for explicitly limited fallback evidence." }
-$started = Start-Process -FilePath $pwsh -ArgumentList '-NoLogo','-NoExit','-Command','ttools' -PassThru
+$wt = Get-Command wt.exe -ErrorAction SilentlyContinue
+if (-not $wt) { throw 'Windows Terminal (wt.exe) is required for an isolated visual QA window.' }
+# Force a new top-level Windows Terminal window. Starting pwsh directly can be
+# absorbed into an already-open user's tab, making screenshots and cleanup
+# ambiguous.
+$started = Start-Process -FilePath $wt.Source -ArgumentList '-w','new',$pwsh,'-NoLogo','-NoExit','-Command','ttools' -PassThru
 Start-Sleep -Seconds 2
-$terminal = Get-TerminalProcess
+$terminal = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
+    Where-Object { $_.MainWindowHandle -ne 0 -and $_.StartTime -ge $started.StartTime } |
+    Sort-Object StartTime -Descending | Select-Object -First 1
+if (-not $terminal) { $terminal = Get-TerminalProcess }
 if (-not $terminal) { throw 'The ordinary PowerShell ttools session did not expose a window.' }
 Activate-Terminal $terminal
 $captureWindow = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
