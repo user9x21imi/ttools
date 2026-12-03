@@ -490,6 +490,8 @@ class Spotify:
         # Send directly and require a real Playing event / remote state for this track.
         if self.backend and not self.external:
             self.backend._events()
+        if self.backend and getattr(self.backend, "connection_error", None):
+            raise SpotifyError(self.backend.connection_error)
         started = time.monotonic()
         if self.local_controls and getattr(self.backend, "local_load", False):
             queue = item.get("_queue_uris") if getattr(self.backend, "local_queue", False) else None

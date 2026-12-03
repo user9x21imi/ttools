@@ -134,6 +134,18 @@ def test_restarted_engine_uses_latest_device_id_in_same_minute_log():
     assert backend.device_id == "2222-bbbb"
 
 
+def test_log_reader_surfaces_login5_connect_failure():
+    target = paths.BACKEND_CACHE / "spotify-player-login5.log"
+    target.write_text(
+        "2026-01-01T00:00:00Z INFO Connecting to AP \\\"ap-gew4.spotify.com:443\\\"\n"
+        "2026-01-01T00:00:01Z ERROR could not initialize spirc: Service unavailable { Response status code: 503 }\n"
+    )
+    backend = Backend()
+    backend._events()
+    assert backend.connection_error
+    assert "login5/AP" in backend.connection_error
+
+
 def test_volume_acknowledgement_does_not_jump_back_to_stale_cached_value():
     backend = Backend()
     backend._snapshot_time = time.monotonic()

@@ -146,6 +146,7 @@ class Backend:
         self.failure = None
         self.failure_at = 0.0
         self.failure_signature = None
+        self.connection_error = None
         self._base = {}
         self._snapshot_time = 0.0
         self.output_tail = ""
@@ -505,6 +506,15 @@ audio_cache = true
                 self.failure_signature = signature
                 self.failure = match[1]
                 self.failure_at = time.monotonic()
+        # Do not let the optimistic local-control path report PLAYING after
+        # librespot has already rejected the Connect session (typically the
+        # login5 503 path).  Keep this separate from authorization state so a
+        # later backend restart can recover without touching credentials.
+        if re.search(r"could not initialize spirc:.*(?:Service unavailable|login5)|login5.*(?:503|Service unavailable)", text, re.I):
+            self.connection_error = (
+                "Spotify Connect не установил нативную сессию (login5/AP). "
+                "Сохранённая авторизация не изменена."
+            )
 
     def wait_playing(self, track_id, since, timeout=25, cancelled=None, position_ms=None):
         deadline = time.monotonic() + timeout
