@@ -54,6 +54,15 @@ def build(output,platforms=PLATFORMS,handoff=None):
                 for app in ('ttelegram','tspotify'):
                     for folder in ('wheels','runtime'):
                         if app=='ttelegram' and folder=='runtime' and target_platform=='windows-x86_64':continue
+                        if app=='tspotify' and folder=='runtime' and target_platform=='windows-x86_64':
+                            # The Windows native playback runtime is part of
+                            # the tSpotify package; exclude only the
+                            # platform-specific streaming archives below.
+                            native = root/'components/tspotify/runtime/windows-go-librespot'
+                            for child in list((root/'components/tspotify/runtime').iterdir()) if (root/'components/tspotify/runtime').is_dir() else []:
+                                if child != native:
+                                    shutil.rmtree(child,ignore_errors=True)
+                            continue
                         shutil.rmtree(root/'components'/app/folder,ignore_errors=True)
             windows_telegram = target_platform=='windows-x86_64' and (root/'components/ttelegram/runtime/windows-native/files.json').is_file()
             if target_platform=='windows-x86_64' and not windows_telegram:
