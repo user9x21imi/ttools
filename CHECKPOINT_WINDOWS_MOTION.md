@@ -20,7 +20,8 @@ Scope: current Windows-only GOAL, continued from commit `df057a0`.
 ## Remaining acceptance
 
 - VT/ConPTY frame capture and deterministic timing for Fastfetch → app → Player Mode, rapid input and resize.
-- Installed ConPTY timing currently shows Player Mode at 3.62–6.79 s; split launcher/input/player phases and repeat before changing product startup code.
-- Add a real process-tree CPU-time delta; instantaneous `cpu_percent` samples are not valid evidence.
+- Installed ConPTY timing after phase instrumentation: Player Mode at 3.65–3.69 s across three runs; CPU tree delta 16.4–17.5%, RAM peak 190.9–193.1 MB.
+- Installed ConPTY interaction pass: F1, rapid transport input, resize and F3 enter/exit produced expected VT markers; no Fastfetch residue marker overlapped Player Mode.
+- Playback boundary is explicit: login5/AP 503 is a native-session failure and must not trigger OAuth; only login5 401/403 exposes the reversible `A` playback-reauthorization path.
 - Fresh ordinary `ttools` acceptance with a safe visible test window.
 - Windows Terminal transparency/DWM and real native playback remain separate and unverified.
