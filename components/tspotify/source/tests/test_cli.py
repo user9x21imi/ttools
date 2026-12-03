@@ -33,6 +33,25 @@ def test_playback_login_backs_up_native_credentials_only(tmp_path, monkeypatch):
     assert token.read_text(encoding="utf-8") == '{"access_token":"private"}'
 
 
+def test_playback_login_restores_native_credentials_when_flow_fails(tmp_path, monkeypatch):
+    from tspotify import paths
+
+    native = tmp_path / "credentials.json"
+    native.write_text('{"auth_data":"private"}', encoding="utf-8")
+    monkeypatch.setattr(paths, "BACKEND_CACHE", tmp_path)
+    monkeypatch.setattr(paths, "prepare", lambda: None)
+
+    class FailedBackend:
+        def __init__(self, **kwargs): pass
+        def start(self, quiet=False): raise RuntimeError("AP unavailable")
+        def close(self): pass
+
+    monkeypatch.setattr(cli, "Backend", FailedBackend)
+    with pytest.raises(RuntimeError, match="AP unavailable"):
+        cli.playback_login()
+    assert native.exists()
+
+
 def test_engine_is_stopped_when_frontend_initialization_fails(monkeypatch):
     calls = []
 

@@ -99,6 +99,7 @@ def playback_login(qr=False):
     """Re-authorize only native playback, preserving the Web API login."""
     paths.prepare()
     credentials = paths.BACKEND_CACHE / "credentials.json"
+    backup = None
     if credentials.exists():
         backup = credentials.with_name(
             f"credentials.json.previous-{time.strftime('%Y%m%d-%H%M%S')}"
@@ -109,6 +110,13 @@ def playback_login(qr=False):
     try:
         backend.start(quiet=False)
         print("Native playback authorization completed; credentials saved separately.")
+    except BaseException:
+        # A failed AP connection must not turn an explicit reauth attempt
+        # into credential loss. Keep newly written credentials if the flow
+        # completed; otherwise restore the previous file atomically.
+        if backup and backup.exists() and not credentials.exists():
+            backup.replace(credentials)
+        raise
     finally:
         backend.close()
 
