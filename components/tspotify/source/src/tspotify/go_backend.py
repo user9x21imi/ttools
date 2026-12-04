@@ -51,6 +51,7 @@ class GoLibrespotBackend:
         self._port = int(os.environ.get("TSPOTIFY_GOLIBRESPOT_PORT", "3678"))
         self._base = f"http://127.0.0.1:{self._port}"
         self._reauthorization_thread = None
+        self._log_path = paths.DATA / "go-librespot-runtime.log"
 
     @staticmethod
     def runtime_paths():
@@ -222,6 +223,19 @@ class GoLibrespotBackend:
 
     def _read(self):
         for line in self.process.stdout or ():
+            try:
+                # Keep native-runtime diagnostics across a curses crash or
+                # Windows Terminal capture.  The upstream daemon never gets
+                # credentials from stdout; cap this file to avoid unbounded
+                # growth while preserving the latest failure reason.
+                self._log_path.parent.mkdir(parents=True, exist_ok=True)
+                with self._log_path.open("a", encoding="utf-8") as log:
+                    log.write(line)
+                if self._log_path.stat().st_size > 512 * 1024:
+                    data = self._log_path.read_bytes()[-256 * 1024 :]
+                    self._log_path.write_bytes(data)
+            except OSError:
+                pass
             self._handle_line(line)
 
     def _handle_line(self, line):
