@@ -83,3 +83,19 @@ def test_pairing_readiness_respects_explicit_zeroconf_disable(tmp_path):
     (profile / "config.yml").write_text("zeroconf_enabled: false\n", encoding="utf-8")
 
     assert not GoLibrespotBackend._zeroconf_enabled(profile)
+
+
+def test_ready_uses_non_blocking_auth_code_probe(monkeypatch):
+    backend = GoLibrespotBackend()
+    backend.process = object()
+    monkeypatch.setattr(backend, "alive", lambda: True)
+    paths = []
+
+    def probe(path):
+        paths.append(path)
+        return {}
+
+    monkeypatch.setattr(backend, "_get", probe)
+
+    assert backend.ready()
+    assert paths == ["/auth/code"]

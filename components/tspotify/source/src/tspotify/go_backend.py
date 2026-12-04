@@ -148,7 +148,10 @@ class GoLibrespotBackend:
             if self.connection_error:
                 self.close()
                 raise RuntimeError(self.connection_error)
-            if self.alive() and self._get("/") is not None:
+            # go-librespot keeps / and /status pending while login5/session
+            # bootstrap is incomplete.  /auth/code is intentionally a
+            # non-blocking readiness endpoint and returns 204 while waiting.
+            if self.alive() and self._get("/auth/code") is not None:
                 self.native_pairing_available = self._zeroconf_enabled(config_dir)
                 return
             time.sleep(0.05)
@@ -205,7 +208,7 @@ class GoLibrespotBackend:
 
     def ready(self):
         """Return true only when the local daemon control API is reachable."""
-        return self.alive() and self._get("/") is not None
+        return self.alive() and self._get("/auth/code") is not None
 
     def close(self):
         self._stop.set()
