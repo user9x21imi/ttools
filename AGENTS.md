@@ -200,3 +200,9 @@ visible Windows Terminal surface is unavailable, use safe isolated terminal-fram
 evidence for rendering, input interruption, resize and timing, while keeping DWM
 transparency and real native playback explicitly unverified. Never close or capture a
 user-owned window or copy its credentials to make the stage appear accepted.
+
+### Stage stop criteria
+
+For an acceptance stage, persist a criterion matrix with one of PASS, FAIL, EXTERNAL BLOCKER or UNVERIFIED per criterion and a verifying command or artifact. A helper-script commit, a checkpoint update, or a failed attempt is not a stopping condition. If a method fails, try the next justified reversible method and continue independent criteria. Do not retry an identical failed path without new evidence. Stop only when every in-scope criterion was evidenced or is explicitly blocked after the available alternatives were exercised; never report the stage accepted with open criteria.
+
+For Windows tSpotify, no credentials are needed for a separate offline rendering pass: use the installed `ttools --app tspotify --demo` via `scripts/windows-conpty-qa.py --offline-demo`. Label this as demo/ConPTY evidence only. It does not cover interactive launcher selection, real Windows Terminal/DWM, OAuth, audio or live spectrum. Keep the separately testable renderer and launcher work moving when account authorization is pending. A missing frame is a failed check, not an elapsed startup measurement. Never retain OAuth URLs in QA artifacts.
