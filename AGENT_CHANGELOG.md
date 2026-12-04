@@ -51,3 +51,16 @@ verification evidence.
 4. If a check fails, fix it and rerun it; record failures and the final result.
 5. Do not delete unknown data. Quarantine old releases only after proving the
    active release and process references, and record the paths here.
+
+## 2026-12-05 — VPN install verification
+
+- Found that the bundle contained the pinned OpenVPN runtime but the installer
+  copied only `components/tvpn/source`; fixed `ttools/suite.py` to copy the
+  sibling `components/tvpn/runtime` into `apps/tvpn/runtime`.
+- Clean install `ttools-master9` contains the MSI and matches the pinned SHA-256.
+- Published source fix on GitHub as `e402395`, followed by ledger update
+  `1cef622`.
+- tSpotify source suite: `425 passed, 2 skipped`; VPN runtime tests: `4 passed`.
+- A real screenshot-capable Computer Use window inventory was unavailable on
+  this desktop session, so terminal screenshot acceptance remains explicitly
+  unclaimed.
