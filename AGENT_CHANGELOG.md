@@ -103,3 +103,19 @@ verification evidence.
 - Tests: `280 passed` for the tSpotify API/UI suites.
 - Rebuilt and installed build `1.1.0-preview.7-5e955382b962` in
   `C:\Users\user\AppData\Local\ttools-master14`; normal shim switched to it.
+# 2026-12-05 — native PCM / fullscreen QA checkpoint
+
+- Source HEAD: `6529054`; installed build: `1.1.0-preview.7-a91646ac51fe`.
+- Rebuilt and installed all five launcher components through the normal installer;
+  `ttools --status` is complete and `ttools --list` reports all five ready.
+- Added a physical clear plus full-cell repaint for fullscreen F3 frames and made
+  the QA capture explicitly test list → F3 → list with unique Windows Terminal PNGs.
+- Refreshed the native pipe name on every tSpotify PID and changed
+  `audio_output_pipe_wait_for_reader` to false to avoid daemon startup deadlock.
+- Evidence: `artifacts/visual-qa/live-a916-final/`. The daemon reaches the current
+  pipe configuration but remains buffering during `/player/play`; spectrum is NOT
+  VERIFIED. This is a technical blocker, not a successful acceptance.
+- A stale go-librespot child from an older release was found and terminated during
+  QA; future installer/stop work must ensure child daemon cleanup, not only the
+  Python frontend.
+

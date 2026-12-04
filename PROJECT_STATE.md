@@ -2,17 +2,21 @@
 
 ## Current active checkpoint (2026-12-05)
 
-- Source commit: `beef397fb6af5117b9a3e9e1d01d33b0d5be5639`.
-- Active installed build: `1.1.0-preview.7-83e19e8b8b22` at
-  `C:\Users\user\AppData\Local\ttools\releases\1.1.0-preview.7-83e19e8b8b22`.
+- Source commit: `6529054` (`fix(tspotify): repaint blank player cells`).
+- Active installed build: `1.1.0-preview.7-a91646ac51fe` at
+  `C:\Users\user\AppData\Local\ttools\releases\1.1.0-preview.7-a91646ac51fe`.
 - `ttools --status` is complete and the launcher contains all five suite apps.
 - tSpotify source tests: `426 passed, 2 skipped`.
-- The F3 transition now erases the physical screen at transition start, preventing
-  stale lower-right library glyphs while preserving bounded subsequent diffs.
+- F3/player rendering now physically clears and fully repaints fullscreen cells;
+  fresh QA must still be checked after the current install because earlier captures
+  proved that the stale lower-right row survived the first implementation.
 - Windows go-librespot is configured for native decoded `f32le` PCM through the
   named pipe `\\.\pipe\tspotify-audio-<tspotify-process-id>`; the same frames are
   sent to the default speaker and FFT. Live playing-spectrum acceptance is still
-  pending: the fresh QA run remained paused and showed `ожидаю native PCM Spotify`.
+  pending: fresh runs now use a current per-process pipe and `wait_for_reader: false`,
+  but the daemon remains buffering and the UI still shows `ожидаю native PCM Spotify`.
+  Do not mark the spectrum VERIFIED until two non-zero, different live FFT samples
+  are captured from this pipe.
 - Fresh QA frames for this build are under `artifacts/visual-qa/live-native-pcm`
   and `live-native-pcm-playing`; they are not spectrum evidence.
 
