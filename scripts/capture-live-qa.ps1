@@ -8,6 +8,7 @@ using System; using System.Runtime.InteropServices;
 public static class LiveQaNative {
  [StructLayout(LayoutKind.Sequential)] public struct R { public int l,t,r,b; }
  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("user32.dll")] public static extern void keybd_event(byte vk,byte scan,uint flags,UIntPtr extra);
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out R r);
  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h,uint a,out R r,uint n);
 }
@@ -34,7 +35,7 @@ Snap 'player-list.png'
 [LiveQaNative]::SetForegroundWindow($p.MainWindowHandle)|Out-Null
 $shell=New-Object -ComObject WScript.Shell
 $shell.AppActivate($p.Id)|Out-Null
-$shell.SendKeys('{F3}')
+[LiveQaNative]::keybd_event(0x72,0,0,[UIntPtr]::Zero);[LiveQaNative]::keybd_event(0x72,0,2,[UIntPtr]::Zero)
 Start-Sleep 2
 Snap 'player-mode.png'
 [pscustomobject]@{title=$title;pid=$p.Id;build=(Get-Content 'C:\Users\user\AppData\Local\ttools\state.json'|ConvertFrom-Json).build_id;files=@((Join-Path $OutDir 'player-list.png'),(Join-Path $OutDir 'player-mode.png'))}|ConvertTo-Json|Set-Content (Join-Path $OutDir 'manifest.json')

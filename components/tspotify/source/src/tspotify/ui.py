@@ -469,7 +469,7 @@ class App:
             pool = self.transport_pool
         pool.submit(run)
 
-    def library(self, section):
+    def library(self, section, force=False):
         self.set_search_scope("spotify")
         self.context_items = None
         if self.search_layout:
@@ -481,7 +481,7 @@ class App:
         if section in self.library_data:
             self.items = self.library_data[section]
             ttl = 60 if section == "Недавние" else 600
-            if time.monotonic() - self.library_loaded_at.get(section, time.monotonic()) < ttl:
+            if not force and time.monotonic() - self.library_loaded_at.get(section, time.monotonic()) < ttl:
                 return
             self.library_requested.discard(section)
         if section == "Плейлисты":
@@ -496,7 +496,26 @@ class App:
             if not self.items:
                 self.notice = "Загружаю библиотеку…"
             self.library_requested.add(section)
-            self.submit("library:" + section, API.library, section)
+            if force:
+                self.submit("library:" + section, API.library, section, True)
+            else:
+                self.submit("library:" + section, API.library, section)
+
+    def refresh_library(self):
+        """Discard only library caches and fetch the selected section again."""
+        section = self.section if self.section in SECTIONS else "Плейлисты"
+        filename = {
+            "Плейлисты": "library-playlist.json",
+            "Альбомы": "library-album.json",
+            "Любимые": "library-track.json",
+        }.get(section)
+        if filename:
+            target = paths.CACHE / filename
+            target.unlink(missing_ok=True)
+        self.library_loaded_at.pop(section, None)
+        self.library_requested.discard(section)
+        self.library(section, force=True)
+        self.notice = "Обновляю библиотеку из Spotify…"
 
     def drain(self):
         changed = False
@@ -637,6 +656,7 @@ class App:
                         else:
                             self.saved_tracks[uri] = change
                     items = [("track", item) for item in self.saved_tracks.values()]
+                    items.sort(key=lambda pair: pair[1].get("_saved_at", ""), reverse=True)
                     self.library_data[section] = items
                 for kind, item in items:
                     thumb_key = kind + ":" + item["id"]
@@ -2493,6 +2513,9 @@ class App:
             self.leave_search_layout()
             self.fullscreen = not self.fullscreen
             self.editing = self.help = self.layout_editor = False
+            return
+        if k == getattr(curses, "KEY_F5", -999):
+            self.refresh_library()
             return
         if k == "\x1b" and self.fullscreen:
             self.begin_panel_transition()

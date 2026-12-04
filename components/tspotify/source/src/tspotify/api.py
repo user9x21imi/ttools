@@ -841,7 +841,7 @@ class Spotify:
         self.favorite(track_id, unlike=unlike)
         return not unlike
 
-    def library(self, section):
+    def library(self, section, force=False):
         if section not in ("Плейлисты", "Альбомы", "Любимые"):
             return self.discover(section)
         mapping = {
@@ -852,7 +852,7 @@ class Spotify:
         kind, endpoint = mapping[section]
         target = paths.CACHE / f"library-{kind}.json"
         try:
-            if target.exists() and time.time() - target.stat().st_mtime < 600:
+            if not force and target.exists() and time.time() - target.stat().st_mtime < 600:
                 cached = json.loads(target.read_text(encoding="utf-8"))
                 if isinstance(cached, list):
                     return section, cached
@@ -872,6 +872,13 @@ class Spotify:
                     else entry
                 )
                 if isinstance(item, dict) and item.get("id"):
+                    # Spotify's saved-track endpoint supplies the authoritative
+                    # save timestamp on the envelope. Keep it alongside the
+                    # track so liked items can be ordered by saved date without
+                    # changing ordinary playlist order.
+                    if kind == "track" and entry.get("added_at"):
+                        item = dict(item)
+                        item["_saved_at"] = entry["added_at"]
                     result.append((kind, item))
             page = self.request("GET", page["next"]) if page.get("next") else None
         paths.private_json(target, result)

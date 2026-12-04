@@ -65,6 +65,23 @@ def test_playlist_follows_pagination_and_caches_complete_result(api):
     assert all("/playlists/p/items" in call for call in calls)
 
 
+def test_library_keeps_saved_timestamp_and_force_bypasses_cache(api, tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr("tspotify.api.paths.CACHE", tmp_path)
+
+    def handler(request):
+        calls.append(str(request.url))
+        return httpx.Response(200, json={"items": [{"track": {"id": "new"}, "added_at": "2026-12-05T00:00:00Z"}], "next": None})
+
+    mock(api, handler)
+    assert api.library("Любимые")[1][0][1]["_saved_at"] == "2026-12-05T00:00:00Z"
+    assert len(calls) == 1
+    api.library("Любимые")
+    assert len(calls) == 1
+    api.library("Любимые", force=True)
+    assert len(calls) == 2
+
+
 def test_artist_profile_fetches_full_catalog_by_group_and_paginates(api):
     calls = []
 
