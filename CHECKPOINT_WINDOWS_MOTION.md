@@ -104,3 +104,11 @@ removed. Do not initiate OAuth or store its URL in future artifacts.
   initiate pairing, or claim that audio is playing.
 - Focused UI/backend tests: 197 passed. Installed suite:
   `1.1.0-preview.7-bc505376df97`; runtime verification passed.
+
+## Callback regression guard
+
+- Commit `3de92e5` extracts and tests the normal-entry-point playback authorization
+  callback. It only queues the URL in the active backend; opening it remains an
+  explicit user action.
+- CLI/backend tests: 14 passed. Installed suite:
+  `1.1.0-preview.7-c6144c529f72`; runtime verification passed.
