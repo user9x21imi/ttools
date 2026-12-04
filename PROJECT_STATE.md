@@ -75,9 +75,10 @@ Every Windows bundle must record:
   all four applications. Source Telegram payload `manage.py verify` passed before
   packaging. The installed manager intentionally has no runtime `files.json`, so
   running `verify` against the installed prefix is not a valid acceptance check.
-- TVPN is installed with deferred system setup (`complete=false` is expected until
-  the protected system-network setup is explicitly completed); its application
-  files, bundled OpenVPN MSI and Windows dependencies are present.
+- TVPN application files, bundled OpenVPN MSI and Windows dependencies are
+  present. The installed system prerequisites were checked successfully with
+  `apps/tvpn/platforms/windows/install.ps1 -CheckOnly` (GUI, engine, service and
+  user group all ready); the active shared launcher state is now `complete=true`.
 - The installed TVPN runtime was explicitly verified at
   `apps/tvpn/runtime/windows/OpenVPN-2.7.9-I002-amd64.msi`; its SHA-256 is
   `D050EFADC6CABC4E304EB810DD7FEDFC54B859D34730AB9CDCB22D61EB86AB7A`.

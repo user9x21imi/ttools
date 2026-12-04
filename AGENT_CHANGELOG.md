@@ -64,3 +64,6 @@ verification evidence.
 - A real screenshot-capable Computer Use window inventory was unavailable on
   this desktop session, so terminal screenshot acceptance remains explicitly
   unclaimed.
+- The installed Windows VPN prerequisites were subsequently verified with
+  `install.ps1 -CheckOnly` (exit code 0); the shared launcher state was updated
+  from stale `complete=false` to `complete=true`.
