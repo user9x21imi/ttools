@@ -46,3 +46,15 @@ def test_invalid_login5_credentials_request_reauthorization():
 
     assert backend.playback_authorization_required
     assert "авторизац" in backend.connection_error
+
+
+def test_new_profile_keeps_zeroconf_available_for_explicit_native_pairing(monkeypatch, tmp_path):
+    monkeypatch.setenv("TSPOTIFY_GOLIBRESPOT_PROFILE", str(tmp_path / "profile"))
+    backend = GoLibrespotBackend()
+
+    profile = backend._config()
+    config = (profile / "config.yml").read_text(encoding="utf-8")
+
+    assert "zeroconf_enabled: true" in config
+    assert "zeroconf_port: 0" in config
+    assert "credentials:\n  type: interactive" in config

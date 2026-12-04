@@ -63,3 +63,12 @@ removed. Do not initiate OAuth or store its URL in future artifacts.
 - Full tSpotify test suite after the backend change: 418 passed, 2 skipped.
 - Installed Windows suite updated to build `1.1.0-preview.7-abd6ea7bace7`; installed
   `verify-runtime` passed. Native audio remains unverified without user authorization.
+
+## Zeroconf fallback
+
+- The Windows go-librespot profile now enables `zeroconf_enabled: true` with an
+  ephemeral port while retaining `credentials.type: interactive`.
+- This prepares a native-audio pairing fallback without initiating pairing or reading
+  credentials; the user must explicitly select the advertised device in Spotify.
+- Scoped tests: 5 passed. Installed profile generation was checked in the new suite;
+  the generated temporary profile was deleted afterward.

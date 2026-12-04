@@ -86,7 +86,11 @@ class GoLibrespotBackend:
         config = directory / "config.yml"
         if not config.exists():
             config.write_text(
-                "zeroconf_enabled: false\n"
+                # Keep Zeroconf available as a native-playback fallback. It
+                # advertises no credentials and never starts pairing itself;
+                # the owner must explicitly select the device in Spotify.
+                "zeroconf_enabled: true\n"
+                "zeroconf_port: 0\n"
                 "audio_backend: wasapi\n"
                 "credentials:\n  type: interactive\n"
                 "server:\n  enabled: true\n"
