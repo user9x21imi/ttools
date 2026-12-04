@@ -136,7 +136,7 @@ class GoLibrespotBackend:
             # generated routing setting, never credentials or user state.
             text = re.sub(
                 r"(?m)^audio_output_pipe\s*:\s*.*$",
-                f"audio_output_pipe: '{native_pcm_pipe_name()}'",
+                lambda _match: f"audio_output_pipe: '{native_pcm_pipe_name()}'",
                 text,
                 count=1,
             )
