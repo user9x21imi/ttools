@@ -79,3 +79,7 @@ verification evidence.
   tests (`18 passed, 3 skipped`).
 - The component remains preview-level for live browser authentication; its demo,
   installation and version smoke checks are the verified scope.
+- Installed Windows demo smoke also stayed alive for three seconds in
+  `--demo --no-splash` mode before being closed by the harness; no startup
+  exception occurred. Live OAuth and terminal screenshot acceptance remain
+  unclaimed because they require the external browser/window state.
