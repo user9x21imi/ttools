@@ -192,6 +192,11 @@ class GoLibrespotBackend:
             encoding="utf-8",
             errors="replace",
             env=env,
+            # Keep the native runtime's DLL directory as the child working
+            # directory too.  Windows' safe DLL search can omit PATH entries
+            # for transitive MinGW dependencies when the parent is launched
+            # from Windows Terminal, even though PATH contains the directory.
+            cwd=str(binary.parent),
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         self._reader = threading.Thread(target=self._read, daemon=True, name="tspotify-go-librespot")
