@@ -295,6 +295,14 @@ def run(args):
                 else:
                     backend = Backend(muted=args.muted, on_authorize=lambda url: queue_backend_authorization(api, url))
                 api.backend = backend
+                # Start the dedicated PCM reader before go-librespot.  The
+                # pipe backend otherwise sees no reader when the first track
+                # begins and can drop/fail the native stream, leaving FFT in
+                # its waiting state.  UI.App reuses this instance later.
+                if isinstance(backend, GoLibrespotBackend):
+                    from .audio import Audio
+
+                    api.audio = Audio(source=lambda: bool(api.backend and not api.external))
 
             def start_spotify():
                 if backend:
@@ -356,6 +364,9 @@ def run(args):
         # Stop our own stream even when an exception or Ctrl+C closes the interface.
         # An already-running desktop Spotify is a separate, user-owned device.
         owned_backend = getattr(api, "backend", None) or backend
+        audio = getattr(api, "audio", None)
+        if audio:
+            audio.close()
         if owned_backend:
             owned_backend.close()
         api.close()

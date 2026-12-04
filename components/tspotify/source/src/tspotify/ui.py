@@ -215,7 +215,12 @@ class App:
         self.volume_retry_until = 0.0
         self.volume_last_sent = float("-inf")
         self.muted_volume = getattr(API, "resume_data", {}).get("unmuted_volume", 35)
-        self.audio = Audio(source=lambda: bool(API.backend and not getattr(API, "external", False)))
+        # Native Windows PCM must have its pipe reader alive before the
+        # backend starts playback.  The launcher creates this object during
+        # startup; reuse it here instead of opening a second pipe.
+        self.audio = getattr(API, "audio", None) or Audio(
+            source=lambda: bool(API.backend and not getattr(API, "external", False))
+        )
         self.colors = {}
         self.next_color = 20
         self.history = []
