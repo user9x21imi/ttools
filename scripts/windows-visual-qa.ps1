@@ -4,7 +4,8 @@ param(
     [string]$PwshPath = '',
     [switch]$AllowOlderPwsh,
     [switch]$IsolatedProfile,
-    [switch]$KeepOpen
+    [switch]$KeepOpen,
+    [switch]$UseConhost
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,6 +31,10 @@ $runDir = Join-Path $OutputRoot $stamp
 New-Item -ItemType Directory -Force -Path $runDir | Out-Null
 $qaTitle = "TTools Visual QA $stamp"
 $started = $null
+$hostProcessName = if ($UseConhost) { 'pwsh' } else { 'WindowsTerminal' }
+$terminalBefore = @(Get-Process -Name $hostProcessName -ErrorAction SilentlyContinue |
+    Where-Object { $_.MainWindowHandle -ne 0 } |
+    ForEach-Object { [pscustomobject]@{ id = $_.Id; hwnd = [int64]$_.MainWindowHandle; title = $_.MainWindowTitle; started = $_.StartTime } })
 
 function Get-TerminalProcess {
     $candidates = Get-Process -Name WindowsTerminal,pwsh,powershell -ErrorAction SilentlyContinue |
@@ -103,7 +108,7 @@ if (-not $wt) {
         if (Test-Path $wtPath) { $wt = Get-Item $wtPath }
     }
 }
-if (-not $wt) { throw 'Windows Terminal (wt.exe) is required for an isolated visual QA window.' }
+if (-not $wt -and -not $UseConhost) { throw 'Windows Terminal (wt.exe) is required for an isolated visual QA window.' }
 $ttools = Get-Command ttools.cmd -ErrorAction SilentlyContinue
 if (-not $ttools) { throw 'The installed ttools command is not available in the QA shell PATH.' }
 $ttoolsDir = Split-Path $ttools.Source -Parent
@@ -126,28 +131,45 @@ if ($IsolatedProfile) {
         "`$env:TSPOTIFY_CACHE_DIR = '$profile\\cache'"
         "`$env:TSPOTIFY_CONFIG_DIR = '$profile\\config'"
         "`$env:TSPOTIFY_PORT = '$port'"
+        "`$env:TSPOTIFY_GOLIBRESPOT = 'qa-disabled'"
+        "`$ready = [ordered]@{ marker = '$qaTitle'; powershell_pid = `$PID; started_utc = [DateTimeOffset]::UtcNow }"
+        "`$ready | ConvertTo-Json | Set-Content -Encoding UTF8 '$runDir\\startup-ready.json'"
         'ttools'
     ) | Set-Content -Encoding UTF8 $startupScript
     $wtExecutable = if ($wt.PSObject.Properties['Source']) { $wt.Source } else { $wt.FullName }
-    $startupCommand = "& '$startupScript'"
-    $started = Start-Process -FilePath $wtExecutable -ArgumentList '-w','new','--title',$qaTitle,'pwsh.exe','-NoLogo','-NoExit','-Command',$startupCommand -PassThru
+    # Encode the command so WT/AppX cannot split paths or metacharacters while
+    # forwarding it to the child PowerShell.
+    $startupCommand = "& { . '$startupScript' }"
+    $encodedStartup = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($startupCommand))
+    if ($UseConhost) {
+        $started = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\conhost.exe') -ArgumentList $pwsh,'-NoLogo','-NoExit','-EncodedCommand',$encodedStartup -PassThru
+    } else {
+        $started = Start-Process -FilePath $wtExecutable -ArgumentList '-w','new','new-tab','--title',$qaTitle,'pwsh.exe','-NoLogo','-NoExit','-EncodedCommand',$encodedStartup -PassThru
+    }
 } else {
     $started = Start-Process -FilePath $wt.Source -ArgumentList $launchArgs -PassThru
 }
 Start-Sleep -Seconds 2
-$terminal = Get-Process -Id $started.Id -ErrorAction SilentlyContinue |
-    Where-Object { $_.ProcessName -eq 'WindowsTerminal' -and $_.MainWindowHandle -ne 0 }
-if (-not $terminal) {
-    $terminal = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
-        Where-Object { $_.MainWindowHandle -ne 0 -and $_.StartTime -ge $started.StartTime } |
-        Sort-Object StartTime -Descending | Select-Object -First 1
+$readyPath = Join-Path $runDir 'startup-ready.json'
+$deadline = [DateTime]::UtcNow.AddSeconds(8)
+do {
+    $terminalAfter = @(Get-Process -Name $hostProcessName -ErrorAction SilentlyContinue |
+        Where-Object { $_.MainWindowHandle -ne 0 })
+    $newWindows = @($terminalAfter | Where-Object {
+        $hwnd = [int64]$_.MainWindowHandle
+        -not ($terminalBefore.hwnd -contains $hwnd)
+    })
+    if ($newWindows.Count -eq 1 -and (Test-Path $readyPath)) { break }
+    Start-Sleep -Milliseconds 250
+} while ([DateTime]::UtcNow -lt $deadline)
+if ($newWindows.Count -ne 1) {
+    $snapshot = [pscustomobject]@{ before = $terminalBefore; after = @($terminalAfter | ForEach-Object { [pscustomobject]@{ id=$_.Id; hwnd=[int64]$_.MainWindowHandle; title=$_.MainWindowTitle; started=$_.StartTime } }); ready = (Test-Path $readyPath) }
+    $snapshot | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 (Join-Path $runDir 'window-snapshot.json')
+    throw "No unambiguous new Windows Terminal HWND was created; refusing input/capture. See $(Join-Path $runDir 'window-snapshot.json')."
 }
-if (-not $terminal) {
-    $terminal = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue |
-        Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq $qaTitle } |
-        Sort-Object StartTime -Descending | Select-Object -First 1
-}
-if (-not $terminal) { throw 'The ordinary PowerShell ttools session did not expose a window.' }
+$terminal = $newWindows[0]
+$ready = Get-Content $readyPath -Raw | ConvertFrom-Json
+if ($ready.marker -ne $qaTitle) { throw 'The readiness marker does not belong to this isolated QA launch; refusing input/capture.' }
 $script:terminal = $terminal
 Activate-Terminal $terminal
 $captureWindow = $terminal
