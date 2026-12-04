@@ -77,6 +77,18 @@ def install_component(app,release,defer_system=False):
             command=[str(dest/'bin/tspotify')]
         else:
             py=create_venv(dest/'venv')
+            # A previous developer install may leave an editable .pth file in
+            # this shared venv.  It silently redirects imports to another
+            # checkout and makes the installed release appear stale.  Remove
+            # only tSpotify editable pointers before installing the bundled
+            # source; user data and credentials live outside site-packages.
+            site_packages = next((p for p in (dest/'venv').rglob('site-packages') if p.is_dir()), None)
+            if site_packages:
+                for pointer in site_packages.glob('__editable__.tspotify_terminal-*.pth'):
+                    try:
+                        pointer.unlink()
+                    except OSError:
+                        pass
             install_pip(py,str(source))
             # Keep the optional Windows native playback runtime beside the
             # installed tSpotify package so the application can discover it
