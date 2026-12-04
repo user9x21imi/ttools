@@ -94,3 +94,12 @@ verification evidence.
   `--demo --no-splash` mode before being closed by the harness; no startup
   exception occurred. Live OAuth and terminal screenshot acceptance remain
   unclaimed because they require the external browser/window state.
+
+## 2026-12-05 — library freshness
+
+- tSpotify now preserves Spotify's `added_at` field for saved tracks, orders
+  «Любимые» newest-first, supports forced `F5` refresh, and bypasses stale
+  library cache data for that action. Playlist order remains API order.
+- Tests: `280 passed` for the tSpotify API/UI suites.
+- Rebuilt and installed build `1.1.0-preview.7-5e955382b962` in
+  `C:\Users\user\AppData\Local\ttools-master14`; normal shim switched to it.

@@ -67,19 +67,19 @@ Every Windows bundle must record:
 ## Current Windows build checkpoint
 
 - Published source HEAD for this checkpoint: `aa20a5f`.
-- The bundle was rebuilt from that HEAD and installed in `ttools-master13`;
+- The bundle was rebuilt from that HEAD and installed in `ttools-master14`;
   the active shim and state file point to that release. `ttools --list`,
   `ttools --status`, tSpotify `verify-runtime`, and VPN `-CheckOnly` pass.
 
 - Bundle source: this worktree, rebuilt after fixing the Windows Telegram paths
   in `tools/build_release.py` and `ttools/suite.py`.
 - Bundle archive: `dist-local/ttools-windows-x86_64.zip`.
-- Bundle SHA-256: `340A8E3F13149FB2FACBF3B6CFBB35530EF11A063CB49C026C27E936A6342562`.
+- Bundle SHA-256: `71F1DAE32138A714951500E37A826680C9B593D3A24AD8B002246A2ED33F16CC`.
 - Bundle status: `complete=True`, five components (`tspotify,tsoundcloud,ttelegram,tthings,tvpn`).
 - Active user launcher state now points to:
-  `C:\Users\user\AppData\Local\ttools-master13\releases\1.1.0-preview.7-9b8ebe1c49d3`.
+  `C:\Users\user\AppData\Local\ttools-master14\releases\1.1.0-preview.7-5e955382b962`.
 - Install prefix used for the current checkpoint:
-  `C:\Users\user\AppData\Local\ttools-master10`.
+  `C:\Users\user\AppData\Local\ttools-master14`.
 - Verified: tSpotify `verify-runtime`; tThings `entry.py --version`; installed
   Telegram manager `version` reports `2026.11.18.7-win1`; launcher catalog lists
   all five applications. Source Telegram payload `manage.py verify` passed before
