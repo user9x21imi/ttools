@@ -8,7 +8,7 @@ of truth and must be updated in the same change as any product or release change
 - Repository/worktree: `C:\Users\user\orca\workspaces\ttools\TTools-Master`
 - Branch: `TTools-Master`
 - Baseline HEAD at ledger creation: `e5a777db56c55efaa1ee4334ed9ce86fafba5887`
-- Published fixes: `7b7b619` and `71a5f70` on branch `TTools-Master`.
+- Published fixes: `7b7b619`, `71a5f70`, `b8795a2` and `2626851` on branch `TTools-Master`.
 - Old `C:\Users\user\AppData\Local\ttools\releases` directories are not source.
 - Uncommitted files in other checkouts are not source unless explicitly promoted
   here with a commit, provenance and tests.
@@ -64,7 +64,7 @@ Every Windows bundle must record:
 - Bundle source: this worktree, rebuilt after fixing the Windows Telegram paths
   in `tools/build_release.py` and `ttools/suite.py`.
 - Bundle archive: `dist-local/ttools-windows-x86_64.zip`.
-- Bundle SHA-256: `E74658B7C90B46ED70134B3F7C308596E4AD0CD9DBC81019A283E7A3EFC7719B`.
+- Bundle SHA-256: `2F721400F95D0E10A46E5865720243EF31BFBBF3BB222D4ACDBFA0BC5B386E3C`.
 - Bundle status: `complete=True`, four components (`tspotify,ttelegram,tthings,tvpn`).
 - Active user launcher state now points to:
   `C:\Users\user\AppData\Local\ttools-master8\releases\1.1.0-preview.7-73310801030b`.
