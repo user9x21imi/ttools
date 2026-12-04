@@ -23,6 +23,22 @@ class Window:
         return lambda *args, **kwargs: None
 
 
+def test_dirty_grid_wide_glyph_continuations_keep_following_cells_aligned(monkeypatch):
+    monkeypatch.setattr(curses, "has_colors", lambda: False)
+    old = ui.CellGrid(1, 5)
+    old.write(0, 0, "界")
+    new = ui.CellGrid(1, 5)
+    new.write(0, 0, "A")
+    new.write(0, 1, "B")
+    renderer = object.__new__(ui.App)
+    renderer.s = Window(height=1, width=5)
+
+    renderer._draw_grid(new, old)
+
+    assert (0, 0, "A") in renderer.s.calls
+    assert (0, 1, "B") in renderer.s.calls
+
+
 @pytest.fixture
 def app(monkeypatch):
     for name in ("start_color", "use_default_colors", "init_pair", "curs_set"):

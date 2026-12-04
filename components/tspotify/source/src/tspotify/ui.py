@@ -1060,48 +1060,21 @@ class App:
                 if previous is not None and cell == previous.cells[y][x]:
                     x += 1
                     continue
-                if cell.glyph == "":
-                    # Empty cells are transparent in the logical frame, but a
-                    # previously painted cell must still be cleared on the
-                    # terminal.  Skipping it leaves stale dots, selections and
-                    # panel text behind during transitions.
-                    if previous is not None:
-                        try:
-                            self.s.addnstr(
-                                y,
-                                x,
-                                " ",
-                                1,
-                                curses.color_pair(1) if curses.has_colors() else 0,
-                            )
-                        except curses.error:
-                            pass
-                    x += 1
-                    continue
                 style = cell.color, cell.bold
-                start = x
-                chars = []
-                while x < grid.width:
-                    current = row[x]
-                    if previous is not None and current == previous.cells[y][x]:
-                        break
-                    if current.glyph == "":
-                        x += 1
-                        continue
-                    if (current.color, current.bold) != style:
-                        break
-                    chars.append(current.glyph)
-                    x += max(1, char_width(current.glyph))
-                if not chars:
-                    x = max(x, start + 1)
-                    continue
                 attributes = (
                     curses.color_pair(style[0]) if curses.has_colors() else 0
                 ) | (curses.A_BOLD if style[1] else 0)
+                # Render each dirty cell at its own coordinate.  Combining
+                # runs across CellGrid's wide-glyph continuation cells can
+                # shift the write origin and leave stale DOTS/library text
+                # behind after a cover or layout change.
                 try:
-                    self.s.addnstr(y, start, "".join(chars), sum(len(glyph) for glyph in chars), attributes)
+                    glyph = cell.glyph or " "
+                    width = max(1, char_width(glyph))
+                    self.s.addnstr(y, x, glyph, width, attributes)
                 except curses.error:
                     pass
+                x += max(1, char_width(cell.glyph))
 
     def _finish_render(self, now=None):
         now = time.monotonic() if now is None else now
