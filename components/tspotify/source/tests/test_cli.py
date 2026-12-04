@@ -52,7 +52,16 @@ def test_playback_login_restores_native_credentials_when_flow_fails(tmp_path, mo
     assert native.exists()
 
 
-def test_engine_is_stopped_when_frontend_initialization_fails(monkeypatch):
+@pytest.mark.parametrize("use_go", [False, True], ids=["legacy", "windows-go"])
+def test_engine_is_stopped_when_frontend_initialization_fails(monkeypatch, tmp_path, use_go):
+    from tspotify import updates
+
+    if use_go and cli.os.name != "nt":
+        pytest.skip("Go backend is selected on Windows only")
+    monkeypatch.setattr(cli.paths, "DATA", tmp_path)
+    monkeypatch.setattr(cli.paths, "prepare", lambda: None)
+    monkeypatch.setenv("TSPOTIFY_INSTALL_PREFIX", str(tmp_path))
+    monkeypatch.setattr(updates, "offer", lambda: False)
     calls = []
 
     class API:
@@ -79,7 +88,14 @@ def test_engine_is_stopped_when_frontend_initialization_fails(monkeypatch):
 
     monkeypatch.setattr(cli.auth, "access_token", lambda: "fake")
     monkeypatch.setattr(cli, "Spotify", API)
-    monkeypatch.setattr(cli, "Backend", Engine)
+    class GoEngine(Engine):
+        configured = staticmethod(lambda: use_go)
+
+    def wrong_backend(**kwargs):
+        pytest.fail("unexpected legacy playback engine")
+
+    monkeypatch.setattr(cli, "Backend", wrong_backend if use_go else Engine)
+    monkeypatch.setattr(cli, "GoLibrespotBackend", GoEngine)
     import curses
 
     def failure(*args):
@@ -89,7 +105,7 @@ def test_engine_is_stopped_when_frontend_initialization_fails(monkeypatch):
     with pytest.raises(SystemExit) as error:
         cli.main(["--muted", "--device", "integrated", "--no-splash"])
     assert error.value.code == 1
-    assert ("engine", True) in calls and calls[-2:] == ["engine-close", "api-close"]
+    assert calls == [("engine", True), "start", "engine-close", "api-close"]
 
 
 def test_existing_desktop_device_does_not_start_an_integrated_audio_engine(monkeypatch):
