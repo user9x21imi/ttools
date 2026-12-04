@@ -9,3 +9,8 @@
 This runtime is part of the TTools source release and must be copied into every
 Windows bundle. Do not substitute an executable from an installed release or a
 different checkout.
+
+The MinGW DLL payload is intentionally kept beside the executable in the
+published bundle. Windows Terminal can launch the child with a restricted DLL
+search path; colocating these runtime DLLs makes the native player independent
+of the launcher's current directory and PATH policy.
