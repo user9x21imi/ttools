@@ -52,3 +52,13 @@ removed. Do not initiate OAuth or store its URL in future artifacts.
   area and demo spectrum without Fastfetch residue.
 - This remains UI-only evidence: demo audio is explicitly absent and must not be used as
   evidence of native Spotify playback or a live music spectrum.
+
+## Playback error handling update
+
+- Commit `b2d9be0` separates go-librespot transient `503`/rate-limit/service-unavailable
+  output from invalid playback credentials. Transient errors now expose reconnect state
+  without setting `playback_authorization_required`; invalid/denied credentials retain the
+  explicit playback-auth action.
+- Scoped backend tests: 37 passed, 1 skipped.
+- Installed Windows suite updated to build `1.1.0-preview.7-abd6ea7bace7`; installed
+  `verify-runtime` passed. Native audio remains unverified without user authorization.
