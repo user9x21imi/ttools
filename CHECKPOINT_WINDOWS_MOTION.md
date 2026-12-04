@@ -76,3 +76,14 @@ removed. Do not initiate OAuth or store its URL in future artifacts.
   process stays alive, exposes its local API, and starts a built-in Zeroconf responder
   on an ephemeral port. The emitted OAuth link was neither opened nor saved; the
   temporary profile/process were deleted. Audio remains unverified until pairing.
+
+## Latest native-profile compatibility fix
+
+- Commit `4d846bc` updates existing go-librespot profiles in place by appending only
+  missing Zeroconf/WASAPI/server defaults; stored credentials, comments and existing
+  configuration text are preserved. New regression test covers an existing
+  `spotify_token` profile.
+- Full tSpotify suite after the change: 420 passed, 2 skipped.
+- Windows suite installed as `1.1.0-preview.7-5829b5a51a88`; installed runtime check passed.
+- Native audio is still not claimed: explicit Spotify pairing or playback OAuth remains
+  the required external step.
