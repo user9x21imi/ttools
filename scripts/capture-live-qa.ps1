@@ -24,6 +24,7 @@ $p.Refresh(); if($p.MainWindowHandle -eq 0){throw 'Windows Terminal window was n
 [LiveQaNative]::SetForegroundWindow($p.MainWindowHandle)|Out-Null
 Start-Sleep .5
 Start-Sleep 8
+try { Get-Content (Join-Path $env:LOCALAPPDATA 'tspotify\go-librespot\config.yml') | Set-Content (Join-Path $OutDir 'config-during-run.yml') } catch {}
 if($Play){
   try { $resume=Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:3678/player/play' -Body (@{uri='spotify:track:3MarUCbZjQkNxcvQPRPZtD'} | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 2; $resume | ConvertTo-Json | Set-Content (Join-Path $OutDir 'resume.json') } catch { $_.Exception.Message | Set-Content (Join-Path $OutDir 'resume-error.txt') }
   Start-Sleep 4
@@ -44,8 +45,13 @@ Snap 'player-list.png'
 [LiveQaNative]::SetForegroundWindow($p.MainWindowHandle)|Out-Null
 $shell=New-Object -ComObject WScript.Shell
 $shell.AppActivate($p.Id)|Out-Null
-[LiveQaNative]::keybd_event(0x72,0,0,[UIntPtr]::Zero);[LiveQaNative]::keybd_event(0x72,0,2,[UIntPtr]::Zero)
+$shell.SendKeys('{F3}')
 Start-Sleep 2
 Snap 'player-mode.png'
-[pscustomobject]@{title=$title;pid=$p.Id;build=(Get-Content 'C:\Users\user\AppData\Local\ttools\state.json'|ConvertFrom-Json).build_id;files=@((Join-Path $OutDir 'player-list.png'),(Join-Path $OutDir 'player-mode.png'))}|ConvertTo-Json|Set-Content (Join-Path $OutDir 'manifest.json')
+[LiveQaNative]::SetForegroundWindow($p.MainWindowHandle)|Out-Null
+$shell.AppActivate($p.Id)|Out-Null
+$shell.SendKeys('{F3}')
+Start-Sleep 2
+Snap 'player-list-after-f3.png'
+[pscustomobject]@{title=$title;pid=$p.Id;build=(Get-Content 'C:\Users\user\AppData\Local\ttools\state.json'|ConvertFrom-Json).build_id;files=@((Join-Path $OutDir 'player-list.png'),(Join-Path $OutDir 'player-mode.png'),(Join-Path $OutDir 'player-list-after-f3.png'))}|ConvertTo-Json|Set-Content (Join-Path $OutDir 'manifest.json')
 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue

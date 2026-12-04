@@ -1460,13 +1460,31 @@ class App:
         # library layout outside the new panel.  Erase before every transition
         # frame so bottom/right glyphs cannot survive the F3 switch.
         if self.panel_transition and getattr(self, "_force_full_repaint", False):
-            self.s.erase()
+            # `erase()` only invalidates curses' logical window.  Windows
+            # Terminal can retain cells outside that window after a wide
+            # library frame, so request a physical full clear for the first
+            # frame of a layout transition as well.
+            self.s.clear()
+            try:
+                self.s.clearok(True)
+            except curses.error:
+                pass
             # The erase invalidates the physical screen even though the
             # logical display grid still contains the previous frame.  Force
             # the changed-cell pass to run so the new frame is written back.
             self._suppress_direct = True
         elif not self._suppress_direct:
             self.s.erase()
+        # Fullscreen/player layouts can be narrower than the preceding
+        # library layout on Windows Terminal.  A logical erase does not
+        # reliably invalidate cells beyond the current curses window, so use
+        # a physical clear for the whole fullscreen frame too.
+        if self.fullscreen and not self._suppress_direct:
+            self.s.clear()
+            try:
+                self.s.clearok(True)
+            except curses.error:
+                pass
         self._render_grid = CellGrid(h, w)
         if h < 24 or w < 78:
             self.spectrum_area = None
