@@ -113,3 +113,16 @@ removed. Do not initiate OAuth or store its URL in future artifacts.
 - CLI/backend tests: 14 passed. Installed suite:
   `1.1.0-preview.7-c6144c529f72`; runtime verification passed.
 - Full tSpotify regression suite after the callback guard: 422 passed, 2 skipped.
+
+## Native API hang diagnosis and fix
+
+- Isolated go-librespot probe on a separate profile/port showed the process alive,
+  API listener and Zeroconf listener bound, but `/` and `/status` remained pending
+  while login5/auth bootstrap waited. `/auth/code` returned `204` immediately.
+- Commit `7939aa5` changes startup/readiness to use the documented non-blocking
+  `/auth/code` probe. Playback state still uses `/status` with the existing short
+  timeout, so authentication cannot freeze startup/UI.
+- Full tSpotify suite after the fix: 423 passed, 2 skipped.
+- Build was created, but the normal installer was correctly blocked because the
+  currently running user suite holds the update guard. Do not stop that process;
+  install the saved build after the suite exits.
