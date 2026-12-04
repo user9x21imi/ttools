@@ -11,3 +11,5 @@ components/**/wheels/
 *.key
 *.ovpn
 .env
+
+/artifacts/orca-stage-gate/
