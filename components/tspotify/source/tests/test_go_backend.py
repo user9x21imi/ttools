@@ -60,6 +60,20 @@ def test_new_profile_keeps_zeroconf_available_for_explicit_native_pairing(monkey
     assert "credentials:\n  type: interactive" in config
 
 
+def test_existing_interactive_profile_gets_dedicated_callback_port(monkeypatch, tmp_path):
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    (profile / "config.yml").write_text(
+        "credentials:\n  type: interactive\n", encoding="utf-8"
+    )
+    monkeypatch.setenv("TSPOTIFY_GOLIBRESPOT_PROFILE", str(profile))
+
+    GoLibrespotBackend()._config()
+    config = (profile / "config.yml").read_text(encoding="utf-8")
+
+    assert "interactive:\n    callback_port: 8988" in config
+
+
 def test_existing_profile_gets_native_fallback_without_rewriting_credentials(monkeypatch, tmp_path):
     profile = tmp_path / "profile"
     profile.mkdir()
@@ -71,7 +85,7 @@ def test_existing_profile_gets_native_fallback_without_rewriting_credentials(mon
     backend._config()
     config = (profile / "config.yml").read_text(encoding="utf-8")
 
-    assert config.startswith(original)
+    assert config.startswith("# user profile\ncredentials:\n")
     assert "zeroconf_enabled: true" in config
     assert "audio_backend: wasapi" in config
     assert "  token: keep-me" in config

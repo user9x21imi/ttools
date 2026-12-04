@@ -20,6 +20,8 @@ import httpx
 
 from . import paths, session
 
+PLAYBACK_CALLBACK_PORT = 8988
+
 
 class GoLibrespotBackend:
     """Backend adapter for a user-provided go-librespot Windows runtime."""
@@ -86,7 +88,13 @@ class GoLibrespotBackend:
         directory.mkdir(parents=True, exist_ok=True)
         config = directory / "config.yml"
         if not config.exists():
-            config.write_text("credentials:\n  type: interactive\n", encoding="utf-8")
+            config.write_text(
+                "credentials:\n"
+                "  type: interactive\n"
+                "  interactive:\n"
+                f"    callback_port: {PLAYBACK_CALLBACK_PORT}\n",
+                encoding="utf-8",
+            )
         self._ensure_native_fallback_config(config)
         return directory
 
@@ -99,6 +107,18 @@ class GoLibrespotBackend:
         """
         text = config.read_text(encoding="utf-8")
         additions = []
+        # A random callback port is fragile with browser security software and
+        # makes redirect failures indistinguishable from Spotify failures. Add
+        # a dedicated fixed port, without touching non-interactive credentials.
+        if re.search(r"(?m)^credentials\s*:\s*$", text) and re.search(
+            r"(?m)^\s+type\s*:\s*interactive\s*$", text
+        ) and not re.search(r"(?m)^\s+callback_port\s*:", text):
+            text = re.sub(
+                r"(?m)^(credentials\s*:\s*)$",
+                r"\1\n  interactive:\n    callback_port: " + str(PLAYBACK_CALLBACK_PORT),
+                text,
+                count=1,
+            )
         if not re.search(r"(?m)^zeroconf_enabled\s*:", text):
             additions.append("zeroconf_enabled: true")
         if not re.search(r"(?m)^zeroconf_port\s*:", text):

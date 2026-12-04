@@ -20,6 +20,11 @@ Pairing supplies playback credentials to tspotify; it is not the same as remote 
 If the device is not shown, leave the current authorization intact and retry after the engine reports
 that it is ready. Never copy credentials or pairing links into logs or bug reports.
 
+The separate browser authorization flow uses a dedicated local playback callback on port `8988`; the
+Web API login callback remains on `8989`. A browser error before reaching the callback is not proof that
+the local engine rejected credentials. tSpotify keeps the native API responsive through `/auth/code`
+while authentication is pending and does not treat that readiness response as successful login.
+
 **No music after muted testing.** `--muted` starts at zero. Raise volume deliberately with `+`.
 The Linux stream mute left by a zero-volume test is cleared only by an explicit positive-volume action.
 
