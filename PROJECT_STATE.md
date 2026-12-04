@@ -10,6 +10,11 @@ of truth and must be updated in the same change as any product or release change
 - Baseline HEAD at ledger creation: `e5a777db56c55efaa1ee4334ed9ce86fafba5887`
 - Published fixes: `7b7b619`, `71a5f70`, `b8795a2` and `2626851` on branch `TTools-Master`.
 - Old `C:\Users\user\AppData\Local\ttools\releases` directories are not source.
+- Historical branches such as `1bf9e01` contain a separate tSoundCloud preview
+  (`ebbf45e`) and a five-app launcher, but they diverge from this source after
+  the shared base and carry different component versions. They are not merged
+  into the current release without a deliberate component promotion and fresh
+  Windows acceptance.
 - Uncommitted files in other checkouts are not source unless explicitly promoted
   here with a commit, provenance and tests.
 
