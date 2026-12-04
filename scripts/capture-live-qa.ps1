@@ -32,8 +32,7 @@ if($Play){
 }
 $shell=New-Object -ComObject WScript.Shell
 $shell.AppActivate($p.Id)|Out-Null
-[LiveQaNative]::keybd_event(0x20,0,0,[UIntPtr]::Zero);[LiveQaNative]::keybd_event(0x20,0,2,[UIntPtr]::Zero)
-Start-Sleep 3
+Start-Sleep 6
 function Snap($name){
  [LiveQaNative+R]$r=New-Object LiveQaNative+R
  $ok=[LiveQaNative]::DwmGetWindowAttribute($p.MainWindowHandle,9,[ref]$r,16)

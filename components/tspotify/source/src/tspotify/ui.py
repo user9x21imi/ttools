@@ -1469,6 +1469,7 @@ class App:
                 self.s.clearok(True)
             except curses.error:
                 pass
+            self.s.refresh()
             # The erase invalidates the physical screen even though the
             # logical display grid still contains the previous frame.  Force
             # the changed-cell pass to run so the new frame is written back.
@@ -1485,6 +1486,7 @@ class App:
                 self.s.clearok(True)
             except curses.error:
                 pass
+            self.s.refresh()
         self._render_grid = CellGrid(h, w)
         if h < 24 or w < 78:
             self.spectrum_area = None
