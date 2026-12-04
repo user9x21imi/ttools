@@ -67,3 +67,15 @@ verification evidence.
 - The installed Windows VPN prerequisites were subsequently verified with
   `install.ps1 -CheckOnly` (exit code 0); the shared launcher state was updated
   from stale `complete=false` to `complete=true`.
+
+## 2026-12-05 — tSoundCloud promotion
+
+- Promoted `components/tsoundcloud` from the historical preview branch only
+  after inspecting its Windows launcher and test suite; updated the app metadata,
+  component versions and current launcher registry.
+- Published the runtime wheel and SHA manifest, then installed a clean
+  five-component Windows release in `ttools-master10`.
+- Verified `tsound 0.1.0`, `ttools --list` with all five apps, and 18 SoundCloud
+  tests (`18 passed, 3 skipped`).
+- The component remains preview-level for live browser authentication; its demo,
+  installation and version smoke checks are the verified scope.

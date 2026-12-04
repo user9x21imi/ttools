@@ -8,7 +8,7 @@ of truth and must be updated in the same change as any product or release change
 - Repository/worktree: `C:\Users\user\orca\workspaces\ttools\TTools-Master`
 - Branch: `TTools-Master`
 - Baseline HEAD at ledger creation: `e5a777db56c55efaa1ee4334ed9ce86fafba5887`
-- Published fixes: `7b7b619`, `71a5f70`, `b8795a2` and `2626851` on branch `TTools-Master`.
+- Published fixes: `7b7b619`, `71a5f70`, `b8795a2`, `2626851`, `e402395`, `1cef622`, `bc71c9d`, `94a061b`, `849df36`, `018d849` and `071cec8` on branch `TTools-Master`.
 - Old `C:\Users\user\AppData\Local\ttools\releases` directories are not source.
 - Historical branches such as `1bf9e01` contain a separate tSoundCloud preview
   (`ebbf45e`) and a five-app launcher, but they diverge from this source after
@@ -69,8 +69,8 @@ Every Windows bundle must record:
 - Bundle source: this worktree, rebuilt after fixing the Windows Telegram paths
   in `tools/build_release.py` and `ttools/suite.py`.
 - Bundle archive: `dist-local/ttools-windows-x86_64.zip`.
-- Bundle SHA-256: `28166F0B3F81FB4C78C5ABE3E40327A5B598DB167956E611F0E49CD8A7C63584`.
-- Bundle status: `complete=True`, four components (`tspotify,ttelegram,tthings,tvpn`).
+- Bundle SHA-256: `485A1F519C0B73AA608A885379E797507796E6CC7E0B9083AEA4D785DE7943F4`.
+- Bundle status: `complete=True`, five components (`tspotify,tsoundcloud,ttelegram,tthings,tvpn`).
 - Active user launcher state now points to:
   `C:\Users\user\AppData\Local\ttools-master10\releases\1.1.0-preview.7-1156b02f22dd`.
 - Install prefix used for the current checkpoint:
