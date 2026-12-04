@@ -72,3 +72,7 @@ removed. Do not initiate OAuth or store its URL in future artifacts.
   credentials; the user must explicitly select the advertised device in Spotify.
 - Scoped tests: 5 passed. Installed profile generation was checked in the new suite;
   the generated temporary profile was deleted afterward.
+- Installed daemon probe with the product's runtime DLL path confirmed the native
+  process stays alive, exposes its local API, and starts a built-in Zeroconf responder
+  on an ephemeral port. The emitted OAuth link was neither opened nor saved; the
+  temporary profile/process were deleted. Audio remains unverified until pairing.
