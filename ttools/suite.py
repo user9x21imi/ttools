@@ -115,6 +115,7 @@ def install_component(app,release,defer_system=False):
                 shutil.copytree(native_runtime, dest/'runtime/windows-go-librespot', dirs_exist_ok=True)
             command=[str(py),'-m','tspotify']
             env['TSPOTIFY_INSTALL_PREFIX']=str(dest)
+            env['TSPOTIFY_NATIVE_PCM']='1'
             run([*command,'verify-runtime'])
         return command,env
     if app=='tsoundcloud':

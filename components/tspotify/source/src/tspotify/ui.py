@@ -1114,7 +1114,11 @@ class App:
                     self.panel_transition = None
                 else:
                     self._display_grid = source.compose(target, progress)
+                    # The physical screen was erased at transition start, so
+                    # diffing against the previous logical frame is safe and
+                    # keeps the transition bounded even on 5120x1408.
                     self._draw_grid(self._display_grid, previous)
+                    self._force_full_repaint = False
                     self._suppress_direct = False
                     return
         if getattr(self, "_suppress_direct", False):
@@ -1128,6 +1132,7 @@ class App:
             return
         now = time.monotonic() if now is None else now
         self.panel_transition = (self._display_grid.clone(), now, 0.21)
+        self._force_full_repaint = True
 
     def visual_art(self, now=None):
         now = time.monotonic() if now is None else now
@@ -1451,7 +1456,13 @@ class App:
             and self._display_grid
             and (self._display_grid.height, self._display_grid.width) == (h, w)
         )
-        if not self._suppress_direct:
+        # A transition can leave physical cells occupied by the previous
+        # library layout outside the new panel.  Erase before every transition
+        # frame so bottom/right glyphs cannot survive the F3 switch.
+        if self.panel_transition and getattr(self, "_force_full_repaint", False):
+            self.s.erase()
+            self._suppress_direct = False
+        elif not self._suppress_direct:
             self.s.erase()
         self._render_grid = CellGrid(h, w)
         if h < 24 or w < 78:

@@ -8,8 +8,51 @@ import shutil
 import subprocess
 import threading
 import time
+import ctypes
+from ctypes import wintypes
 
 import numpy as np
+
+
+def native_pcm_pipe_name():
+    return rf"\\.\pipe\tspotify-audio-{os.getpid()}"
+
+
+class _WindowsPcmPipe:
+    """Small blocking named-pipe reader for go-librespot's f32le output."""
+    PIPE_ACCESS_INBOUND = 0x00000001
+    PIPE_TYPE_BYTE = 0x00000000
+    PIPE_READMODE_BYTE = 0x00000000
+    PIPE_WAIT = 0x00000000
+    INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+
+    def __init__(self, name):
+        self.handle = None
+        self.name = name
+
+    def open(self):
+        k = ctypes.windll.kernel32
+        k.CreateNamedPipeW.restype = wintypes.HANDLE
+        self.handle = k.CreateNamedPipeW(
+            self.name, self.PIPE_ACCESS_INBOUND,
+            self.PIPE_TYPE_BYTE | self.PIPE_READMODE_BYTE | self.PIPE_WAIT,
+            1, 1024 * 1024, 1024 * 1024, 0, None)
+        if self.handle in (None, self.INVALID_HANDLE_VALUE):
+            raise OSError(ctypes.get_last_error(), "CreateNamedPipeW failed")
+        k.ConnectNamedPipe(self.handle, None)
+
+    def read(self, size):
+        buf = ctypes.create_string_buffer(size)
+        count = wintypes.DWORD()
+        if not ctypes.windll.kernel32.ReadFile(self.handle, buf, size, ctypes.byref(count), None):
+            return b""
+        return buf.raw[:count.value]
+
+    def close(self):
+        if self.handle:
+            ctypes.windll.kernel32.DisconnectNamedPipe(self.handle)
+            ctypes.windll.kernel32.CloseHandle(self.handle)
+            self.handle = None
 
 
 def spotify_capture_target():
@@ -155,6 +198,9 @@ class Audio:
                     target = None
 
     def capture_dedicated_loopback(self):
+        if platform.system() == "Windows" and os.environ.get("TSPOTIFY_NATIVE_PCM", "0") == "1":
+            self.capture_native_pcm()
+            return
         # A default speaker loopback contains every system sound. It is not a
         # Spotify spectrum and must never be presented as one. Prefer an
         # explicitly configured channel, otherwise accept only a loopback
@@ -203,6 +249,37 @@ class Audio:
             with device.recorder(samplerate=32000, channels=2, blocksize=self.n) as recorder:
                 while not self.stop.is_set() and self.source() and self.enabled:
                     self.update(recorder.record(numframes=self.n))
+
+    def capture_native_pcm(self):
+        """Read only go-librespot's decoded PCM, and feed playback + FFT."""
+        try:
+            import soundcard as sc
+            speaker = sc.default_speaker()
+        except (ImportError, OSError, RuntimeError):
+            self.status = "native PCM недоступен"
+            return
+        pipe = _WindowsPcmPipe(native_pcm_pipe_name())
+        self.status = "ожидаю native PCM Spotify"
+        try:
+            pipe.open()
+            self.status = "Spotify native PCM"
+            buffer = bytearray()
+            with speaker.player(samplerate=44100, channels=2, blocksize=self.n) as player:
+                while not self.stop.is_set() and self.source() and self.enabled:
+                    data = pipe.read(self.n * 2 * 4)
+                    if not data:
+                        break
+                    buffer.extend(data)
+                    while len(buffer) >= self.n * 2 * 4:
+                        frame = bytes(buffer[: self.n * 2 * 4])
+                        del buffer[: self.n * 2 * 4]
+                        samples = np.frombuffer(frame, dtype="<f4").reshape(-1, 2)
+                        player.play(samples)
+                        self.update(samples)
+        except (OSError, RuntimeError, ValueError):
+            self.status = "native PCM Spotify недоступен"
+        finally:
+            pipe.close()
 
     def run(self):
         try:

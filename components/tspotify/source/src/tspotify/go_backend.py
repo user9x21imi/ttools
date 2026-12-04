@@ -123,7 +123,23 @@ class GoLibrespotBackend:
             additions.append("zeroconf_enabled: true")
         if not re.search(r"(?m)^zeroconf_port\s*:", text):
             additions.append("zeroconf_port: 0")
-        if not re.search(r"(?m)^audio_backend\s*:", text):
+        # A Windows named-pipe backend gives the UI the daemon's own decoded
+        # PCM.  It avoids the inaccurate shared-system loopback spectrum while
+        # keeping playback in this process.  Existing profiles remain
+        # untouched unless explicitly opted in for this runtime.
+        if os.name == "nt" and os.environ.get("TSPOTIFY_NATIVE_PCM", "0") == "1":
+            from .audio import native_pcm_pipe_name
+            if re.search(r"(?m)^audio_backend\s*:\s*wasapi\s*$", text):
+                text = re.sub(r"(?m)^audio_backend\s*:\s*wasapi\s*$", "audio_backend: pipe", text, count=1)
+            if not re.search(r"(?m)^audio_backend\s*:", text):
+                additions.append("audio_backend: pipe")
+            if not re.search(r"(?m)^audio_output_pipe\s*:", text):
+                additions.append(f"audio_output_pipe: '{native_pcm_pipe_name()}'")
+            if not re.search(r"(?m)^audio_output_pipe_format\s*:", text):
+                additions.append("audio_output_pipe_format: f32le")
+            if not re.search(r"(?m)^audio_output_pipe_wait_for_reader\s*:", text):
+                additions.append("audio_output_pipe_wait_for_reader: true")
+        elif not re.search(r"(?m)^audio_backend\s*:", text):
             additions.append("audio_backend: wasapi")
         if not re.search(r"(?m)^server\s*:\s*$", text):
             additions.extend(("server:", "  enabled: true", "  address: 127.0.0.1", f"  port: {self._port}"))
