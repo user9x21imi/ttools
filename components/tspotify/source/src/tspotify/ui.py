@@ -1121,8 +1121,11 @@ class App:
                     self._force_full_repaint = False
                     self._suppress_direct = False
                     return
-        if getattr(self, "_suppress_direct", False):
-            self._draw_grid(target, previous)
+        if getattr(self, "_suppress_direct", False) or self.fullscreen:
+            # Player mode must repaint blank cells too.  Diff-only writes can
+            # preserve the last library row on terminals whose physical
+            # width/height changed during F3, even after an erase/clear.
+            self._draw_grid(target, None if self.fullscreen else previous)
         self._display_grid = target.clone()
         self._suppress_direct = False
 
