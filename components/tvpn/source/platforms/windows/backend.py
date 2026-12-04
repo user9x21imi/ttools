@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -37,12 +38,24 @@ def check_stop():
         raise Stopped()
 
 
+def powershell_exe():
+    # Prefer PowerShell 7+; fall back to in-box Windows PowerShell 5.1.
+    return shutil.which('pwsh.exe') or shutil.which('pwsh') or shutil.which('powershell.exe') or 'powershell.exe'
+
+
 def powershell(code):
-    result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', code],
-                            capture_output=True, text=True, encoding='utf-8', timeout=15)
-    if result.returncode:
-        raise RuntimeError(result.stderr.strip()[:180])
-    return result.stdout.strip()
+    candidates = [powershell_exe()]
+    builtin = shutil.which('powershell.exe') or r'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+    if Path(candidates[0]).name.lower() != 'powershell.exe' and builtin not in candidates:
+        candidates.append(builtin)
+    last_error = ''
+    for executable in candidates:
+        result = subprocess.run([executable, '-NoProfile', '-NonInteractive', '-Command', code],
+                                capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15)
+        if result.returncode == 0:
+            return result.stdout.strip()
+        last_error = result.stderr.strip()[:180]
+    raise RuntimeError(last_error)
 
 
 def tunnel_route():
@@ -57,8 +70,26 @@ def tunnel_route():
 
 def local_address(index):
     value = powershell(f"(Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex {int(index)} | "
-                       "Where-Object {$_.IPAddress -notlike '169.254.*'} | Select-Object -First 1).IPAddress")
-    return str(ipaddress.IPv4Address(value))
+                       "Where-Object {$_.IPAddress -notlike '169.254.*' -and $_.AddressState -eq 'Preferred' -and -not $_.SkipAsSource} | Select-Object -First 1).IPAddress")
+    address = str(ipaddress.IPv4Address(value))
+    # OpenVPN's completion log/route may precede Windows making the address
+    # bindable after a reconnect. Never verify via a different local interface.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind((address, 0))
+    return address
+
+
+def wait_local_address(index, timeout=10):
+    deadline = time.monotonic()+timeout
+    while True:
+        check_stop()
+        try:
+            return local_address(index)
+        except (ValueError, OSError):
+            if time.monotonic() >= deadline:
+                raise RuntimeError('Windows tunnel IPv4 did not become bindable within 10 seconds')
+            event('detail', 'verification', 'Waiting for Windows tunnel IPv4 readiness')
+            STOP.wait(.25)
 
 
 def make_profile(host, address, proto, port, directory):
@@ -226,7 +257,11 @@ class Backend:
                 if route is None:
                     raise RuntimeError('OpenVPN не установил маршруты туннеля')
                 self.index, alias = route
-                local = local_address(self.index)
+                try:
+                    local = wait_local_address(self.index)
+                except RuntimeError as error:
+                    event('detail', 'verification', str(error))
+                    return False
                 event('interface', alias)
                 event('state', 'verifying', 'Проверка выхода через '+alias)
                 for checker in ('1.1.1.1', '1.0.0.1'):
@@ -235,16 +270,28 @@ class Backend:
                                              '--connect-timeout','5','--max-time','8', f'https://{checker}/cdn-cgi/trace'],
                                             capture_output=True, text=True, timeout=11)
                     trace = dict(line.split('=',1) for line in result.stdout.splitlines() if '=' in line)
+                    if result.returncode:
+                        event('detail', 'verification', f'HTTPS probe failed (curl {result.returncode}): '+result.stderr.strip()[:150])
+                        continue
                     try: public = str(ipaddress.IPv4Address(trace.get('ip','')))
-                    except ValueError: continue
+                    except ValueError:
+                        event('detail', 'verification', 'HTTPS probe returned no valid public IPv4')
+                        continue
+                    if trace.get('loc') != country:
+                        event('detail', 'verification', f'HTTPS country mismatch: expected {country}, received {trace.get("loc", "unknown")}')
+                        continue
                     if result.returncode == 0 and trace.get('loc') == country:
                         evidence=subprocess.run([str(self.curl),'-q4fsS','--noproxy','*','--interface',local,
                                                  '--connect-timeout','5','--max-time','8',
                                                  f'https://ipwho.is/{public}?fields=success,ip,country_code,city,message'],
                                                 capture_output=True,text=True,timeout=11)
-                        if evidence.returncode:continue
+                        if evidence.returncode:
+                            event('detail', 'verification', f'GeoIP probe failed (curl {evidence.returncode}): '+evidence.stderr.strip()[:150])
+                            continue
                         try:city,observed=verify(json.loads(evidence.stdout),public,country)
-                        except (ValueError,TypeError):continue
+                        except (ValueError,TypeError) as error:
+                            event('detail', 'verification', 'GeoIP evidence rejected: '+str(error)[:150])
+                            continue
                         event('geo',city,observed,'ipwho.is')
                         event('connected', public, country)
                         return True

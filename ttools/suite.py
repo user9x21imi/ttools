@@ -102,7 +102,7 @@ def install_component(app,release,defer_system=False):
         return command,env
     if app=='ttelegram':
         if os.name=='nt':
-            native=bundle/'runtime/windows-native'
+            native=bundle/'windows-native'
             run([native/'bootstrap/python.exe','-c',NATIVE_TRAMPOLINE,native/'manage.py','install','--prefix',dest,'--stop'])
             return [str(dest/'bootstrap/python.exe'),'-c',NATIVE_TRAMPOLINE,str(dest/'manage.py'),'launch','--prefix',str(dest),'--in-terminal'],env
         run([sys.executable,bundle/'install.py','--prefix',dest])

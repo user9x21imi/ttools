@@ -64,7 +64,9 @@ def build(output,platforms=PLATFORMS,handoff=None):
                                     shutil.rmtree(child,ignore_errors=True)
                             continue
                         shutil.rmtree(root/'components'/app/folder,ignore_errors=True)
-            windows_telegram = target_platform=='windows-x86_64' and (root/'components/ttelegram/runtime/windows-native/files.json').is_file()
+            # The Windows-native Telegram payload is part of the component
+            # itself, not a nested runtime directory.
+            windows_telegram = target_platform=='windows-x86_64' and (root/'components/ttelegram/windows-native/files.json').is_file()
             if target_platform=='windows-x86_64' and not windows_telegram:
                 # The suite is componentized: a missing optional preview package must
                 # not prevent a Windows update of tspotify/tthings/TVPN.

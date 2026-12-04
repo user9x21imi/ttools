@@ -1,0 +1,53 @@
+# Agent change log
+
+This is the project handoff journal. Every agent that changes TTools must add an
+entry before handing the work onward. Entries must name the source tree, files,
+commit (or explicitly say `uncommitted`), artifact provenance, checks run, and
+known gaps. A claim of “current” is not valid without a reproducible build and
+verification evidence.
+
+## 2026-12-05 — Codex
+
+- Source: `C:\Users\user\orca\workspaces\ttools\TTools-Master`, branch
+  `TTools-Master`, baseline HEAD `e5a777db56c55efaa1ee4334ed9ce86fafba5887`.
+- Changes: corrected Windows Telegram payload discovery in
+  `tools/build_release.py` and `ttools/suite.py`; restored the missing Telegram
+  Windows bootstrap/wheels from local `integration-build9`; reconciled vendor
+  patch hashes and regenerated `files.json`; added `PROJECT_STATE.md`.
+- Build: `dist-local/ttools-windows-x86_64.zip`, SHA-256 recorded in
+  `PROJECT_STATE.md`; installed test prefix is
+  `C:\Users\user\AppData\Local\ttools-master7`.
+- Checks: tSpotify `verify-runtime` passed; tThings `--version` passed;
+  tTelegram manager reports `2026.11.18.7-win1`; launcher catalog contains
+  tSpotify, tTelegram, tVPN and tThings.
+- Known gaps: this work is uncommitted; Telegram's installed manager layout does
+  not contain a runtime `files.json`, so `manage.py verify` is source-payload
+  verification only; TVPN install uses deferred system setup; visual checks for
+  transparency, resize redraw, artwork and spectrum remain required. The
+  `integration-build9` payload is not yet proven to be a cloud/CI artifact.
+- Cleanup: old local staging prefixes `ttools-master` through `ttools-master6`
+  and every inactive release under `AppData\Local\ttools\releases` were moved
+  to `C:\Users\user\AppData\Local\ttools-quarantine-20261205` after process
+  reference checks. The active release remains under `ttools-master7`.
+
+## 2026-12-05 — Codex, VPN promotion
+
+- Promoted the newer Windows VPN payload from the local acceptance candidate:
+  bundled OpenVPN Community `2.7.9-I002`, runtime manifest, signature/checksum
+  validation, Windows backend and bundled-runtime test.
+- Rebuilt the Windows bundle and installed build
+  `1.1.0-preview.7-73310801030b` under `C:\Users\user\AppData\Local\ttools-master8`.
+- Switched the normal `ttools.cmd` shim and shared state to that release. The
+  bundle now includes the VPN runtime; system service/driver setup remains
+  deferred until an elevated installer run.
+- This promotion is still uncommitted and its candidate artifact provenance must
+  be reviewed before a public GitHub release.
+
+## Rules
+
+1. Read `PROJECT_STATE.md`, this file, component handoffs and `git status` first.
+2. Never use `AppData\Local\ttools\releases` as source truth.
+3. Rebuild and test the user-facing release after every product change.
+4. If a check fails, fix it and rerun it; record failures and the final result.
+5. Do not delete unknown data. Quarantine old releases only after proving the
+   active release and process references, and record the paths here.

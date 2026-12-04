@@ -1,0 +1,83 @@
+# TTools project black box
+
+This file is the handoff/state ledger for every agent. It is part of the source
+of truth and must be updated in the same change as any product or release change.
+
+## Source of truth
+
+- Repository/worktree: `C:\Users\user\orca\workspaces\ttools\TTools-Master`
+- Branch: `TTools-Master`
+- Baseline HEAD at ledger creation: `e5a777db56c55efaa1ee4334ed9ce86fafba5887`
+- Old `C:\Users\user\AppData\Local\ttools\releases` directories are not source.
+- Uncommitted files in other checkouts are not source unless explicitly promoted
+  here with a commit, provenance and tests.
+
+## Components and authoritative commits
+
+| App | ID | Current TTools component | Commit recorded by project owner | Windows status |
+|---|---|---|---|---|
+| Spotify | `tspotify` | `components/tspotify` | `2edfd986f45023a201eb4e8cba5dfad6d5995dc5` | Windows runtime and UI work in progress; must verify transparency, art/text redraw, spectrum and keys |
+| Telegram | `ttelegram` | `components/ttelegram` | `d867b816023d1d18ac63a61720cc6d0229a7d8d8` | Windows-native payload requires `windows-native/bootstrap` and `windows-native/wheels` |
+| VPN | `tvpn` | `components/tvpn` | `965e405e7a46296917e62bafb33f5bce437076cf` | Verify bundled OpenVPN/runtime behavior before claiming independence |
+| Things | `tthings` | `components/tthings` | `0c4aaef82610510443eb90f6404c40564eb9ae1e` | Verify responsive/translucent Windows UI |
+| SoundCloud | `tsoundcloud` | absent from current TTools-Master | none | Not part of current suite |
+| Terminal | none | absent | none | Not a suite application; Windows Terminal/PowerShell is the host |
+
+## Artifact provenance
+
+- `integration-build9` was found locally as a complete Telegram Windows payload.
+- It is a dependency artifact only until its source commit and release provenance
+  are confirmed. It must not be described as the latest UI or product build.
+- Copied generated payload files must be listed in the release manifest and pass
+  `components/ttelegram/windows-native/manage.py verify`.
+
+## Required release ledger
+
+Every Windows bundle must record:
+
+1. TTools commit SHA and branch.
+2. Component commit SHA for every app.
+3. Exact artifact origin and SHA-256 for generated/runtime payloads.
+4. Bundle build command, output archive and archive SHA-256.
+5. Active installed release path and launcher state path.
+6. Smoke result for every launcher item using a fresh PowerShell session and
+   normal `ttools` selection; direct Python or `--app` runs are supplemental only.
+7. Visual acceptance: terminal transparency, resize behavior, text/art redraw,
+   spectrum, keyboard controls and app-specific Windows behavior.
+8. Known gaps and blockers; never mark an item current merely because it exists
+   in `apps.local.json`.
+
+## Rules for future agents
+
+- Read this file, `AGENTS.md`, component HANDOFF files and the current Git status
+  before editing.
+- Do not use an old release as a source of UI or runtime files.
+- Do not copy a worktree into a release without recording its commit and tests.
+- After every change, rebuild/install the user-facing Windows release and run the
+  required smoke checks. If a check fails, continue fixing instead of reporting
+  success.
+- Update this ledger before handing work to another agent.
+
+## Current Windows build checkpoint
+
+- Bundle source: this worktree, rebuilt after fixing the Windows Telegram paths
+  in `tools/build_release.py` and `ttools/suite.py`.
+- Bundle archive: `dist-local/ttools-windows-x86_64.zip`.
+- Bundle SHA-256: `CF4E07421A2E42F71FB2BE8044EBE1FC29FB36C0D3A14696B7F898D27D5E0DDF`.
+- Bundle status: `complete=True`, four components (`tspotify,ttelegram,tthings,tvpn`).
+- Active user launcher state now points to:
+  `C:\Users\user\AppData\Local\ttools-master8\releases\1.1.0-preview.7-73310801030b`.
+- Install prefix used for the current checkpoint:
+  `C:\Users\user\AppData\Local\ttools-master8`.
+- Verified: tSpotify `verify-runtime`; tThings `entry.py --version`; installed
+  Telegram manager `version` reports `2026.11.18.7-win1`; launcher catalog lists
+  all four applications. Source Telegram payload `manage.py verify` passed before
+  packaging. The installed manager intentionally has no runtime `files.json`, so
+  running `verify` against the installed prefix is not a valid acceptance check.
+- TVPN is installed with deferred system setup (`complete=false` is expected until
+  the protected system-network setup is explicitly completed); its application
+  files, bundled OpenVPN MSI and Windows dependencies are present.
+- Telegram Windows bootstrap/wheels were recovered from local artifact
+  `integration-build9`, then reconciled with current source vendor patch hashes
+  and included in the bundle. This artifact provenance remains provisional and
+  must be replaced by a confirmed cloud/CI artifact before public release.
