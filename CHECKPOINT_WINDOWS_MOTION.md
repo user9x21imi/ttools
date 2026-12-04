@@ -87,3 +87,11 @@ removed. Do not initiate OAuth or store its URL in future artifacts.
 - Windows suite installed as `1.1.0-preview.7-5829b5a51a88`; installed runtime check passed.
 - Native audio is still not claimed: explicit Spotify pairing or playback OAuth remains
   the required external step.
+
+## Latest Windows entry-point fix
+
+- Commit `b78be46` wires the Windows go-librespot authorization callback into the
+  normal `ttools` → tSpotify path. Playback authorization URLs are now held by the
+  TUI and opened only after the explicit `A` action; startup does not open a browser.
+- CLI/backend regression tests: 12 passed. Installed suite is
+  `1.1.0-preview.7-499dff56d888`; `verify-runtime` passed.
