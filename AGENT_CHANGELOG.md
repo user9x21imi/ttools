@@ -132,3 +132,17 @@ verification evidence.
   active tSpotify backend does not consume the per-process named pipe despite the
   updated runtime and valid `_ensure_native_fallback_config` unit probe.
 
+## 2026-12-05 — Native PCM backend investigation
+
+- Confirmed from the installed go-librespot runtime log that upstream `v0.10.7`
+  returns `pipe output is not supported on Windows`; the Python named-pipe
+  reader and current PID routing are therefore not sufficient with the stock
+  binary.
+- Confirmed the launcher now selects the integrated device when native PCM is
+  enabled, rather than silently selecting an active phone/desktop device.
+- Prepared a Windows named-pipe implementation in the upstream runtime source,
+  but it is not published or marked verified: the source requires a CGO/MinGW
+  toolchain to rebuild the FLAC/MP3 decoders, which is not installed yet.
+- Native FFT remains UNVERIFIED until a rebuilt runtime or a true Windows
+  process-loopback capture produces two differing non-zero live samples.
+
