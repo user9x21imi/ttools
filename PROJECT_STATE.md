@@ -1,5 +1,21 @@
 # TTools project black box
 
+## Current active checkpoint (2026-12-05)
+
+- Source commit: `beef397fb6af5117b9a3e9e1d01d33b0d5be5639`.
+- Active installed build: `1.1.0-preview.7-83e19e8b8b22` at
+  `C:\Users\user\AppData\Local\ttools\releases\1.1.0-preview.7-83e19e8b8b22`.
+- `ttools --status` is complete and the launcher contains all five suite apps.
+- tSpotify source tests: `426 passed, 2 skipped`.
+- The F3 transition now erases the physical screen at transition start, preventing
+  stale lower-right library glyphs while preserving bounded subsequent diffs.
+- Windows go-librespot is configured for native decoded `f32le` PCM through the
+  named pipe `\\.\pipe\tspotify-audio-<tspotify-process-id>`; the same frames are
+  sent to the default speaker and FFT. Live playing-spectrum acceptance is still
+  pending: the fresh QA run remained paused and showed `ожидаю native PCM Spotify`.
+- Fresh QA frames for this build are under `artifacts/visual-qa/live-native-pcm`
+  and `live-native-pcm-playing`; they are not spectrum evidence.
+
 This file is the handoff/state ledger for every agent. It is part of the source
 of truth and must be updated in the same change as any product or release change.
 

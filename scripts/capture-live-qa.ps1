@@ -1,4 +1,4 @@
-param([string]$OutDir = (Join-Path (Get-Location) 'artifacts\visual-qa\live-installed'))
+param([string]$OutDir = (Join-Path (Get-Location) 'artifacts\visual-qa\live-installed'), [switch]$Play)
 $ErrorActionPreference='Stop'
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 Add-Type -AssemblyName System.Drawing
@@ -24,6 +24,10 @@ $p.Refresh(); if($p.MainWindowHandle -eq 0){throw 'Windows Terminal window was n
 [LiveQaNative]::SetForegroundWindow($p.MainWindowHandle)|Out-Null
 Start-Sleep .5
 Start-Sleep 8
+if($Play){
+  try { Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:3678/player/resume' -TimeoutSec 2 | Out-Null } catch {}
+  Start-Sleep 4
+}
 $shell=New-Object -ComObject WScript.Shell
 $shell.AppActivate($p.Id)|Out-Null
 [LiveQaNative]::keybd_event(0x20,0,0,[UIntPtr]::Zero);[LiveQaNative]::keybd_event(0x20,0,2,[UIntPtr]::Zero)
