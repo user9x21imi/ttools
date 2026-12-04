@@ -263,7 +263,18 @@ def run(args):
             return
         with single_instance():
             try:
-                selected = api.select_device(args.device)
+                # The native Windows build must own playback so its decoded
+                # PCM can feed the dedicated spectrum pipe.  Auto-selecting
+                # an active phone/desktop device silently bypasses the local
+                # go-librespot backend and leaves the pipe stale.
+                device_preference = args.device
+                if (
+                    os.name == "nt"
+                    and os.environ.get("TSPOTIFY_NATIVE_PCM", "0") == "1"
+                    and args.device == "auto"
+                ):
+                    device_preference = "integrated"
+                selected = api.select_device(device_preference)
             except (SpotifyError, OSError):
                 if args.device not in ("auto", "integrated"):
                     raise
