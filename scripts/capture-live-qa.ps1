@@ -1,0 +1,41 @@
+param([string]$OutDir = (Join-Path (Get-Location) 'artifacts\visual-qa\live-installed'))
+$ErrorActionPreference='Stop'
+New-Item -ItemType Directory -Force $OutDir | Out-Null
+Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class LiveQaNative {
+ [StructLayout(LayoutKind.Sequential)] public struct R { public int l,t,r,b; }
+ [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out R r);
+ [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h,uint a,out R r,uint n);
+}
+'@
+$title="TTools Live QA $(Get-Date -Format yyyyMMdd-HHmmss)"
+$wt='C:\Users\user\AppData\Local\Microsoft\WindowsApps\wt.exe'
+$encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("`$host.UI.RawUI.WindowTitle='$title'; ttools --app tspotify"))
+$p=Start-Process $wt -ArgumentList @('-w','new','new-tab','pwsh.exe','-NoLogo','-NoExit','-EncodedCommand',$encoded) -PassThru
+Start-Sleep 5
+$p=Get-Process WindowsTerminal -ErrorAction Stop | Where-Object {$_.MainWindowTitle -like "*$title*"} | Select-Object -First 1
+if(-not $p){$p=Get-Process WindowsTerminal -ErrorAction Stop | Sort-Object StartTime -Descending | Select-Object -First 1}
+$p.Refresh(); if($p.MainWindowHandle -eq 0){throw 'Windows Terminal window was not created'}
+[LiveQaNative]::SetForegroundWindow($p.MainWindowHandle)|Out-Null
+Start-Sleep .5
+Start-Sleep 8
+function Snap($name){
+ [LiveQaNative+R]$r=New-Object LiveQaNative+R
+ $ok=[LiveQaNative]::DwmGetWindowAttribute($p.MainWindowHandle,9,[ref]$r,16)
+ if($ok -ne 0){[LiveQaNative]::GetWindowRect($p.MainWindowHandle,[ref]$r)|Out-Null}
+ $w=$r.r-$r.l;$h=$r.b-$r.t;$b=New-Object System.Drawing.Bitmap $w,$h;$g=[Drawing.Graphics]::FromImage($b)
+ try{$g.CopyFromScreen($r.l,$r.t,0,0,$b.Size);$b.Save((Join-Path $OutDir $name),[Drawing.Imaging.ImageFormat]::Png)}finally{$g.Dispose();$b.Dispose()}
+}
+Snap 'player-list.png'
+[LiveQaNative]::SetForegroundWindow($p.MainWindowHandle)|Out-Null
+$shell=New-Object -ComObject WScript.Shell
+$shell.AppActivate($p.Id)|Out-Null
+$shell.SendKeys('{F3}')
+Start-Sleep 2
+Snap 'player-mode.png'
+[pscustomobject]@{title=$title;pid=$p.Id;build=(Get-Content 'C:\Users\user\AppData\Local\ttools\state.json'|ConvertFrom-Json).build_id;files=@((Join-Path $OutDir 'player-list.png'),(Join-Path $OutDir 'player-mode.png'))}|ConvertTo-Json|Set-Content (Join-Path $OutDir 'manifest.json')
+Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue

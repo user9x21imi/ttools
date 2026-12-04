@@ -117,6 +117,10 @@ if (-not $wt) {
         if (Test-Path $wtPath) { $wt = Get-Item $wtPath }
     }
 }
+if (-not $wt -and -not $UseConhost) {
+    $wtProcess = Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($wtProcess -and $wtProcess.Path) { $wt = Get-Item -LiteralPath $wtProcess.Path }
+}
 if (-not $wt -and -not $UseConhost) { throw 'Windows Terminal (wt.exe) is required for an isolated visual QA window.' }
 $ttools = Get-Command ttools.cmd -ErrorAction SilentlyContinue
 if (-not $ttools) { throw 'The installed ttools command is not available in the QA shell PATH.' }
@@ -213,7 +217,8 @@ if ($IsolatedProfile) {
     $started = Start-Process -FilePath $wtExecutable -ArgumentList '-w','new','new-tab','--title',$quotedTitle,$quotedPwsh,'-NoLogo','-NoExit','-EncodedCommand',$encodedStartup -PassThru
     }
 } else {
-    $started = Start-Process -FilePath $wt.Source -ArgumentList $launchArgs -PassThru
+    $wtExecutable = if ($wt.Source) { $wt.Source } else { $wt.FullName }
+    $started = Start-Process -FilePath $wtExecutable -ArgumentList $launchArgs -PassThru
 }
 Start-Sleep -Seconds 2
 $readyPath = Join-Path $runDir 'startup-ready.json'

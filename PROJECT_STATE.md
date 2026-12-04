@@ -92,6 +92,18 @@ Every Windows bundle must record:
 - The installed TVPN runtime was explicitly verified at
   `apps/tvpn/runtime/windows/OpenVPN-2.7.9-I002-amd64.msi`; its SHA-256 is
   `D050EFADC6CABC4E304EB810DD7FEDFC54B859D34730AB9CDCB22D61EB86AB7A`.
+
+## Live visual evidence
+
+- Fresh frames from the active installed build are in
+  `artifacts/visual-qa/live-installed5/player-list.png` and
+  `artifacts/visual-qa/live-installed5/player-mode.png`, captured from unique
+  Windows Terminal window `TTools Live QA 20261205-005837`; both show the real
+  tSpotify library/player layout with the lower viewport rendered.
+- The F3 transition did not change the captured layout in this session, so
+  fullscreen-mode acceptance remains unclaimed. The captured session was
+  paused; live native spectrum is also unverified until two differing nonzero
+  bands are captured while an actual track is playing.
 - Telegram Windows bootstrap/wheels were recovered from local artifact
   `integration-build9`, then reconciled with current source vendor patch hashes
   and included in the bundle. This artifact provenance remains provisional and
