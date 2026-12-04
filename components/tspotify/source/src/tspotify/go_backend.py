@@ -131,6 +131,15 @@ class GoLibrespotBackend:
             from .audio import native_pcm_pipe_name
             if re.search(r"(?m)^audio_backend\s*:\s*wasapi\s*$", text):
                 text = re.sub(r"(?m)^audio_backend\s*:\s*wasapi\s*$", "audio_backend: pipe", text, count=1)
+            # The pipe name is process-scoped.  A persistent profile may have
+            # been created by an earlier tSpotify PID; refresh only this
+            # generated routing setting, never credentials or user state.
+            text = re.sub(
+                r"(?m)^audio_output_pipe\s*:\s*.*$",
+                f"audio_output_pipe: '{native_pcm_pipe_name()}'",
+                text,
+                count=1,
+            )
             if not re.search(r"(?m)^audio_backend\s*:", text):
                 additions.append("audio_backend: pipe")
             if not re.search(r"(?m)^audio_output_pipe\s*:", text):
