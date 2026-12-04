@@ -125,6 +125,12 @@ def install_component(app,release,defer_system=False):
             run(command)
             return ['bash',str(dest/'Riseup-Amsterdam-SteamDeck.sh')],env
         shutil.copytree(source,dest,dirs_exist_ok=True)
+        # The Windows installer payload lives beside ``source`` in the bundle;
+        # copy it into the managed app so a fresh install never falls back to a
+        # user-installed OpenVPN or silently loses the bundled engine.
+        bundled_runtime = source.parent/'runtime'
+        if os.name=='nt' and bundled_runtime.is_dir():
+            shutil.copytree(bundled_runtime, dest/'runtime', dirs_exist_ok=True)
         py=create_venv(dest/'.venv')
         requirements='requirements-windows.txt' if os.name=='nt' else 'requirements-macos.txt'
         install_pip(py,'-r',str(dest/requirements))

@@ -64,12 +64,12 @@ Every Windows bundle must record:
 - Bundle source: this worktree, rebuilt after fixing the Windows Telegram paths
   in `tools/build_release.py` and `ttools/suite.py`.
 - Bundle archive: `dist-local/ttools-windows-x86_64.zip`.
-- Bundle SHA-256: `2F721400F95D0E10A46E5865720243EF31BFBBF3BB222D4ACDBFA0BC5B386E3C`.
+- Bundle SHA-256: recompute after the VPN installer-copy fix before publication.
 - Bundle status: `complete=True`, four components (`tspotify,ttelegram,tthings,tvpn`).
 - Active user launcher state now points to:
-  `C:\Users\user\AppData\Local\ttools-master8\releases\1.1.0-preview.7-73310801030b`.
+  `C:\Users\user\AppData\Local\ttools-master9\releases\1.1.0-preview.7-0a690a970b77`.
 - Install prefix used for the current checkpoint:
-  `C:\Users\user\AppData\Local\ttools-master8`.
+  `C:\Users\user\AppData\Local\ttools-master9`.
 - Verified: tSpotify `verify-runtime`; tThings `entry.py --version`; installed
   Telegram manager `version` reports `2026.11.18.7-win1`; launcher catalog lists
   all four applications. Source Telegram payload `manage.py verify` passed before
