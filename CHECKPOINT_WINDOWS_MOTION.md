@@ -60,5 +60,6 @@ removed. Do not initiate OAuth or store its URL in future artifacts.
   without setting `playback_authorization_required`; invalid/denied credentials retain the
   explicit playback-auth action.
 - Scoped backend tests: 37 passed, 1 skipped.
+- Full tSpotify test suite after the backend change: 418 passed, 2 skipped.
 - Installed Windows suite updated to build `1.1.0-preview.7-abd6ea7bace7`; installed
   `verify-runtime` passed. Native audio remains unverified without user authorization.
