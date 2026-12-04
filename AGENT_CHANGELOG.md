@@ -119,3 +119,16 @@ verification evidence.
   QA; future installer/stop work must ensure child daemon cleanup, not only the
   Python frontend.
 
+# 2026-12-05 — updated upstream playback runtime
+
+- Replaced the bundled Windows `go-librespot.exe` with upstream `v0.10.7`
+  (`go-librespot_windows_amd64.tar.gz`, archive SHA-256 recorded in
+  `components/tspotify/runtime/windows-go-librespot/RUNTIME-PROVENANCE.md`).
+- Installed the resulting complete five-app bundle: build
+  `1.1.0-preview.7-e6c7a1eafdd8`.
+- `ttools --status` and `ttools --list` pass for all five apps.
+- Live QA still reaches buffering and does not produce native PCM FFT bars;
+  spectrum remains explicitly unverified. The current next diagnostic is why the
+  active tSpotify backend does not consume the per-process named pipe despite the
+  updated runtime and valid `_ensure_native_fallback_config` unit probe.
+
