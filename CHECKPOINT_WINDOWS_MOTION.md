@@ -126,3 +126,18 @@ removed. Do not initiate OAuth or store its URL in future artifacts.
 - Build was created, but the normal installer was correctly blocked because the
   currently running user suite holds the update guard. Do not stop that process;
   install the saved build after the suite exits.
+
+## Browser callback diagnosis and fix
+
+- Installed build `1.1.0-preview.7-3e823777f361` reproduced the split failure:
+  `/auth/code` returned `204`, API/Zeroconf listeners were alive, while `/` and
+  `/status` remained pending during auth bootstrap.
+- The interactive playback profile previously used a random callback port
+  (`callback_port: 0`). Commit `ec663f5` adds a dedicated fixed playback callback
+  port `8988`; Web API login remains on `8989`. Existing non-interactive credentials
+  are not modified.
+- Full tSpotify suite: 424 passed, 2 skipped. New installed suite:
+  `1.1.0-preview.7-601d28bc2518`; runtime verification passed.
+- Installed daemon probe: `/auth/code=204`, API listener present, callback listener
+  on `8988` present, process alive. A synthetic local redirect received HTTP 200;
+  no real Spotify authorization or token exchange was performed.
