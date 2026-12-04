@@ -26,3 +26,19 @@ Scope: current Windows-only GOAL, continued from commit `df057a0`.
 - Isolated Core Audio audit: `spotify_player` process was present, but Windows Audio Session API reported no process-bound session before or after Space; device loopback RMS is therefore not attributable to tSpotify.
 - Fresh ordinary `ttools` acceptance with a safe visible test window.
 - Windows Terminal transparency/DWM and real native playback remain separate and unverified.
+
+## Active run checklist (continued from bb8b590, 2026-12-04)
+
+- [x] Recheck ttools/tspotify process state without stopping foreign processes.
+- [x] Trace the installed update guard and distinguish a held lock from a stale lock.
+- [x] Harden isolated window binding with HWND delta and readiness marker.
+- [x] Exercise the ordinary installed ttools command in an owned conhost session.
+- [ ] Reach and inspect launcher → Fastfetch → tSpotify → Player Mode without OAuth output.
+- [ ] Repeat the same flow in Windows Terminal AppX with an unambiguous child session.
+- [ ] Verify resize, F1, rapid input, reverse transition, and transparency.
+- [ ] Keep real native playback and live spectrum unverified until user OAuth is completed.
+
+Latest evidence: the lock file is not held when tested directly, but the installed
+ordinary launch in the isolated conhost reached the playback-login path and emitted an
+OAuth URL before the UI. That URL was not retained; the generated test directory was
+removed. Do not initiate OAuth or store its URL in future artifacts.
