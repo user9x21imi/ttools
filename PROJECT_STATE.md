@@ -64,7 +64,7 @@ Every Windows bundle must record:
 - Bundle source: this worktree, rebuilt after fixing the Windows Telegram paths
   in `tools/build_release.py` and `ttools/suite.py`.
 - Bundle archive: `dist-local/ttools-windows-x86_64.zip`.
-- Bundle SHA-256: recompute after the VPN installer-copy fix before publication.
+- Bundle SHA-256: `0ED535BE44D27B87222B0F35168B46D0775780543EB1D776050E834C672304DA`.
 - Bundle status: `complete=True`, four components (`tspotify,ttelegram,tthings,tvpn`).
 - Active user launcher state now points to:
   `C:\Users\user\AppData\Local\ttools-master9\releases\1.1.0-preview.7-0a690a970b77`.
@@ -78,6 +78,9 @@ Every Windows bundle must record:
 - TVPN is installed with deferred system setup (`complete=false` is expected until
   the protected system-network setup is explicitly completed); its application
   files, bundled OpenVPN MSI and Windows dependencies are present.
+- The installed TVPN runtime was explicitly verified at
+  `apps/tvpn/runtime/windows/OpenVPN-2.7.9-I002-amd64.msi`; its SHA-256 is
+  `D050EFADC6CABC4E304EB810DD7FEDFC54B859D34730AB9CDCB22D61EB86AB7A`.
 - Telegram Windows bootstrap/wheels were recovered from local artifact
   `integration-build9`, then reconciled with current source vendor patch hashes
   and included in the bundle. This artifact provenance remains provisional and
