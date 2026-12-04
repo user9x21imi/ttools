@@ -42,3 +42,13 @@ Latest evidence: the lock file is not held when tested directly, but the install
 ordinary launch in the isolated conhost reached the playback-login path and emitted an
 OAuth URL before the UI. That URL was not retained; the generated test directory was
 removed. Do not initiate OAuth or store its URL in future artifacts.
+
+## Latest verified UI evidence
+
+- Installed runtime dependency check passed: tSpotify `0.2.0`, Windows, curses/numpy/Pillow/qrcode available.
+- Offline demo was launched in an owned conhost window and inspected from screenshots.
+- Win32 F3 input entered and exited Player Mode; F1 help overlay opened cleanly.
+- Player Mode screenshot showed full-height left artwork, metadata, timeline, next-track
+  area and demo spectrum without Fastfetch residue.
+- This remains UI-only evidence: demo audio is explicitly absent and must not be used as
+  evidence of native Spotify playback or a live music spectrum.
