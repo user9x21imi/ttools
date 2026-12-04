@@ -106,6 +106,7 @@ class GoLibrespotBackend:
         comments, ordering and stored credentials remain intact.
         """
         text = config.read_text(encoding="utf-8")
+        original_text = text
         additions = []
         # A random callback port is fragile with browser security software and
         # makes redirect failures indistinguishable from Spotify failures. Add
@@ -152,7 +153,7 @@ class GoLibrespotBackend:
             additions.append("audio_backend: wasapi")
         if not re.search(r"(?m)^server\s*:\s*$", text):
             additions.extend(("server:", "  enabled: true", "  address: 127.0.0.1", f"  port: {self._port}"))
-        if additions:
+        if additions or text != original_text:
             separator = "" if not text or text.endswith("\n") else "\n"
             config.write_text(text + separator + "\n".join(additions) + "\n", encoding="utf-8")
 
