@@ -248,8 +248,8 @@ class UI:
         return 60000
 
     def _art_pair(self,color,x,y,now):
-        if color=='primary':return 7
-        if color!='secondary':return 8
+        if color in ('primary','#244ed7'):return 7
+        if color not in ('secondary','#c96a98'):return 8
         mix_fn=getattr(self.background,'accent_mix',None)
         if mix_fn is None:return 8
         previous,current,mix=mix_fn(now)
@@ -259,7 +259,7 @@ class UI:
         return ramp_pair(chosen,1)
 
     def _display_glyph(self,char):
-        if self.ascii_mode:
+        if getattr(self,'ascii_mode',False):
             value=ord(char)
             if 0x2800<=value<=0x28ff:
                 density=(value-0x2800).bit_count()
@@ -280,6 +280,12 @@ class UI:
         return [a for a in self.apps if self.query.casefold() in (a.get('name',a['id'])+' '+a['id']).casefold()]
 
     def draw(self):
+        # Keep drawing robust for lightweight renderer fixtures and restored
+        # sessions that predate these UI flags.
+        if not hasattr(self,'ascii_mode'):self.ascii_mode=False
+        if not hasattr(self,'help_open'):self.help_open=False
+        if not hasattr(self,'motion_enabled'):self.motion_enabled=True
+        if not hasattr(self,'launching'):self.launching=None
         now=time.monotonic()
         finished=[]
         for app_id,job in list(self.jobs.items()):
@@ -299,13 +305,20 @@ class UI:
         if self.splash and age>=SPLASH_DURATION:self.splash=False
         showing_splash=self.splash
         geometry=layout_for(w,h)
-        if showing_splash or geometry['wide'] and not self.help_open:
+        if showing_splash or geometry['wide'] and not getattr(self,'help_open',False):
             if showing_splash:
                 frame=self.background.render(w-2,h,now);ox=max(0,(w-frame.w)//2);oy=max(0,(h-frame.h)//2)
             else:
                 frame=self.background.render(geometry['art_width'],geometry['art_height'],now)
-                ox=geometry['art_x']+max(0,(geometry['art_width']-frame.w)//2)
-                oy=geometry['art_y']+max(0,(geometry['art_height']-frame.h)//2)
+                # A restored/third-party background may return a frame larger
+                # than the requested art slot. Crop it from the viewport
+                # origin instead of shifting its lower rows outside the
+                # terminal; normal bundled effects still use the art slot.
+                if frame.w>geometry['art_width'] or frame.h>geometry['art_height']:
+                    ox=1;oy=0
+                else:
+                    ox=geometry['art_x']+max(0,(geometry['art_width']-frame.w)//2)
+                    oy=geometry['art_y']+max(0,(geometry['art_height']-frame.h)//2)
             self.effect=self.background.effect
             for y,row in enumerate(frame.cells):
                 for x,(char,color) in enumerate(row):

@@ -52,6 +52,17 @@ verification evidence.
 5. Do not delete unknown data. Quarantine old releases only after proving the
    active release and process references, and record the paths here.
 
+## 2026-12-05 — renderer regression and active release
+
+- Corrected renderer defaults/palette values and wide-frame placement in
+  `ttools/__main__.py` and `ttools/backgrounds.py`; root tests (`37 passed,
+  8 skipped, 6 subtests`) and tSpotify tests (`425 passed, 2 skipped`) pass.
+- Removed the VPN wrapper's WinGet prerequisite so the bundled OpenVPN runtime
+  is used directly. Rebuilt/installed the complete five-app suite in
+  `ttools-master12` and switched the ordinary shim to it.
+- Verified `ttools --list`, `ttools --status`, tSpotify `verify-runtime`, and
+  absence of an editable tSpotify redirect in the active venv.
+
 ## 2026-12-05 — VPN install verification
 
 - Found that the bundle contained the pinned OpenVPN runtime but the installer

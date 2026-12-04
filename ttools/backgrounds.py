@@ -9,6 +9,8 @@ from .visuals.effects import Frame,Scene as FallbackScene
 
 PREFERRED=('light_bloom','rose','light_ribbons','phyllotaxis','porcelain','light_silk','dune_contours','guilloche')
 FALLBACK=('particles','stars','sakura')
+PRIMARY_COLOR='#244ed7'
+SECONDARY_COLOR='#c96a98'
 
 @lru_cache(maxsize=1)
 def renderer_api():
@@ -96,13 +98,13 @@ class Background:
         base=self.scene.render(primary_w,primary_h,self.logical-self.started+13.)
         ox=width-primary_w;oy=max(0,round(height*.10))
         for y,row in enumerate(base.cells):
-            for x,(char,_) in enumerate(row):frame.cells[y+oy][x+ox]=(char,'primary')
+            for x,(char,_) in enumerate(row):frame.cells[y+oy][x+ox]=(char,PRIMARY_COLOR)
         small_w=max(1,round(width*.25));small_h=max(1,round(height*.34))
         overlay=self.overlay.render(small_w,small_h,self.logical-self.started+5.)
         ox=width-small_w;oy=max(0,round(height*.15))
         for y,row in enumerate(overlay.cells):
             for x,(char,_) in enumerate(row):
-                if char!=' ':frame.cells[y+oy][x+ox]=(char,'secondary')
+                if char!=' ':frame.cells[y+oy][x+ox]=(char,SECONDARY_COLOR)
         age=self.logical-self.started
         if self.previous is not None and age<self.TRANSITION:
             old=self.previous;mix=age/self.TRANSITION;merged=Frame(width,height)
