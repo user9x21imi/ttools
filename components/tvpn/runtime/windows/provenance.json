@@ -1,0 +1,69 @@
+{
+  "version": "2.7.9-I002",
+  "platform": "windows-x86_64",
+  "installer": "OpenVPN-2.7.9-I002-amd64.msi",
+  "upstream": "https://community.openvpn.net/Downloads",
+  "signer": "OpenVPN Inc.",
+  "files": {
+    "OpenVPN-2.7.9-I002-amd64.msi": {
+      "url": "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.9-I002-amd64.msi",
+      "sha256": "d050efadc6cabc4e304eb810dd7fedfc54b859d34730ab9cdcb22d61eb86ab7a"
+    },
+    "openvpn-2.7.9.tar.gz": {
+      "url": "https://swupdate.openvpn.org/community/releases/openvpn-2.7.9.tar.gz",
+      "sha256": "c42a6ed892ddfe2d6e3317a5040f19bec5827564affb2fe3f2b3904a94daacb1"
+    },
+    "openvpn-build-ed2acee0c1bcc9523fcf210118175706537501fe.tar.gz": {
+      "url": "https://codeload.github.com/OpenVPN/openvpn-build/tar.gz/ed2acee0c1bcc9523fcf210118175706537501fe",
+      "sha256": "7f6d8c01b8374ff33854e4ae5022b5c113df82e554dab93018012b0cdccd712d"
+    },
+    "openvpn-gui-840b80339939f46fce65d29450df452539741b25.tar.gz": {
+      "url": "https://codeload.github.com/OpenVPN/openvpn-gui/tar.gz/840b80339939f46fce65d29450df452539741b25",
+      "sha256": "500f1fd787b47ae9d3f8407aae3755aabbf8ba86002bbb75d0693a100a753dc8"
+    },
+    "ovpn-dco-win-a9e9f5d546c2beebb07b29867e42692b6241eeb5.tar.gz": {
+      "url": "https://codeload.github.com/OpenVPN/ovpn-dco-win/tar.gz/a9e9f5d546c2beebb07b29867e42692b6241eeb5",
+      "sha256": "b0d8093d26aaa09ea3fc09e436a01e0042aac5a7f6a769416fac850ad2cf157a"
+    },
+    "vcpkg-8469b01206bff843500592f18dcab88b13331da6.tar.gz": {
+      "url": "https://codeload.github.com/microsoft/vcpkg/tar.gz/8469b01206bff843500592f18dcab88b13331da6",
+      "sha256": "0ff1e830d4afefb31eda84ab0bc150a0021e0d33e80d161ca3848414d8ef38a3"
+    },
+    "ovpn-backports-5fa9098115f7e8fe0d4519864410339557ba16e6.tar.gz": {
+      "url": "https://codeload.github.com/OpenVPN/ovpn-backports/tar.gz/5fa9098115f7e8fe0d4519864410339557ba16e6",
+      "sha256": "66e0813f00c84fb5bcbd71a97db00c3b49c12afca43aa4a51ddb3f1190d7d994"
+    },
+    "openvpnserv2-2.0.1.0.tar.gz": {
+      "url": "https://codeload.github.com/OpenVPN/openvpnserv2/tar.gz/43dee38be7126374b40eb6e276ba48e34fc36421",
+      "sha256": "47b438e8c4f1351cdc9869ae12a030d4609be6a6514bb8bbbc8233bccf8cebd6"
+    },
+    "easy-rsa-3.2.7.tar.gz": {
+      "url": "https://codeload.github.com/OpenVPN/easy-rsa/tar.gz/bab739d176a00f47819c79792863b13f4487b0c0",
+      "sha256": "c370921594cb0a2e6ea26af8ff79ed11355292187cf2f9f4d29977fac28d59fa"
+    },
+    "tap-windows6-9.27.0.tar.gz": {
+      "url": "https://codeload.github.com/OpenVPN/tap-windows6/tar.gz/0cad8664c2a51832df61f2e1853b6da317d1c129",
+      "sha256": "e3e301e0bb8401eea9b94aaaa7bfee7c443fd462e117ab50cc107eb270189d5b"
+    },
+    "openssl-3.6.5.tar.gz": {
+      "url": "https://codeload.github.com/openssl/openssl/tar.gz/refs/tags/openssl-3.6.5",
+      "sha256": "f3091b7ccb41a11d877b7406b7afc9dd9c5003d299c6bb33cff882127bc06c91"
+    },
+    "lzo-2.10.tar.gz": {
+      "url": "https://www.oberhumer.com/opensource/lzo/download/lzo-2.10.tar.gz",
+      "sha256": "c0f892943208266f9b6543b3ae308fab6284c5c90e627931446fb49b4221a072"
+    },
+    "lz4-1.11.0.tar.gz": {
+      "url": "https://codeload.github.com/lz4/lz4/tar.gz/refs/tags/v1.11.0",
+      "sha256": "247e5fa64da5f7b75ee3dd3bed484076396c9ebe8254d9ccf693eb62800c5e26"
+    },
+    "pkcs11-helper-1.31.0.tar.gz": {
+      "url": "https://codeload.github.com/OpenSC/pkcs11-helper/tar.gz/refs/tags/pkcs11-helper-1.31.0",
+      "sha256": "585e0347892bdf45220b080c9eae9216b461f96369c19be1e4bb6d80a078dc6b"
+    },
+    "json-c-0.19-20260627.tar.gz": {
+      "url": "https://codeload.github.com/json-c/json-c/tar.gz/refs/tags/json-c-0.19-20260627",
+      "sha256": "f17a6d7d265cf840dfd8f0f46a606d98c6b5b26dc7cfe27275d1546a213086c8"
+    }
+  }
+}
