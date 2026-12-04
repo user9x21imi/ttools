@@ -16,7 +16,7 @@ from .distribution import (REPOSITORY, atomic_json, digest, extract_zip, fetch, 
                            platform_id, prefix_path, read_remote_json, verify_bundle, version_key, configure_text_io)
 
 NATIVE_TRAMPOLINE = "import runpy,sys;runpy.run_path(sys.argv.pop(1),run_name='__main__')"
-APP_IDS = ('tspotify','ttelegram','tthings','tvpn')
+APP_IDS = ('tspotify','tsoundcloud','ttelegram','tthings','tvpn')
 
 def run(argv, **kwargs):
     print('+ '+ ' '.join(map(str,argv)),flush=True)
@@ -99,6 +99,12 @@ def install_component(app,release,defer_system=False):
             command=[str(py),'-m','tspotify']
             env['TSPOTIFY_INSTALL_PREFIX']=str(dest)
             run([*command,'verify-runtime'])
+        return command,env
+    if app=='tsoundcloud':
+        py=create_venv(dest/'venv')
+        install_pip(py,str(source))
+        command=[str(py),'-m','tsound']
+        run([*command,'--version'])
         return command,env
     if app=='ttelegram':
         if os.name=='nt':

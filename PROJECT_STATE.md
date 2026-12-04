@@ -23,10 +23,10 @@ of truth and must be updated in the same change as any product or release change
 | App | ID | Current TTools component | Commit recorded by project owner | Windows status |
 |---|---|---|---|---|
 | Spotify | `tspotify` | `components/tspotify` | `2edfd986f45023a201eb4e8cba5dfad6d5995dc5` | Windows runtime and UI work in progress; must verify transparency, art/text redraw, spectrum and keys |
+| SoundCloud | `tsoundcloud` | `components/tsoundcloud` | promoted from preview `ebbf45e` and Windows-validated in this release | Windows venv install and `tsound 0.1.0 --version` pass; live browser login remains preview behavior |
 | Telegram | `ttelegram` | `components/ttelegram` | `d867b816023d1d18ac63a61720cc6d0229a7d8d8` | Windows-native payload requires `windows-native/bootstrap` and `windows-native/wheels` |
 | VPN | `tvpn` | `components/tvpn` | `965e405e7a46296917e62bafb33f5bce437076cf` | Verify bundled OpenVPN/runtime behavior before claiming independence |
 | Things | `tthings` | `components/tthings` | `0c4aaef82610510443eb90f6404c40564eb9ae1e` | Verify responsive/translucent Windows UI |
-| SoundCloud | `tsoundcloud` | absent from current TTools-Master | none | Not part of current suite |
 | Terminal | none | absent | none | Not a suite application; Windows Terminal/PowerShell is the host |
 
 ## Artifact provenance
@@ -72,12 +72,12 @@ Every Windows bundle must record:
 - Bundle SHA-256: `28166F0B3F81FB4C78C5ABE3E40327A5B598DB167956E611F0E49CD8A7C63584`.
 - Bundle status: `complete=True`, four components (`tspotify,ttelegram,tthings,tvpn`).
 - Active user launcher state now points to:
-  `C:\Users\user\AppData\Local\ttools-master9\releases\1.1.0-preview.7-0a690a970b77`.
+  `C:\Users\user\AppData\Local\ttools-master10\releases\1.1.0-preview.7-1156b02f22dd`.
 - Install prefix used for the current checkpoint:
-  `C:\Users\user\AppData\Local\ttools-master9`.
+  `C:\Users\user\AppData\Local\ttools-master10`.
 - Verified: tSpotify `verify-runtime`; tThings `entry.py --version`; installed
   Telegram manager `version` reports `2026.11.18.7-win1`; launcher catalog lists
-  all four applications. Source Telegram payload `manage.py verify` passed before
+  all five applications. Source Telegram payload `manage.py verify` passed before
   packaging. The installed manager intentionally has no runtime `files.json`, so
   running `verify` against the installed prefix is not a valid acceptance check.
 - TVPN application files, bundled OpenVPN MSI and Windows dependencies are
