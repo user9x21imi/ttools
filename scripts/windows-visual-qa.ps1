@@ -154,13 +154,28 @@ if ($IsolatedProfile) {
     $spotifyApp = $catalog.apps | Where-Object id -eq 'tspotify'
     if ($spotifyApp) { $spotifyApp.env.TSPOTIFY_INSTALL_PREFIX = (Join-Path $profile 'tspotify') }
     $catalog | ConvertTo-Json -Depth 10 | Set-Content -Encoding UTF8 $qaApps
+    $overlay = Join-Path $profile 'overlay'
+    Copy-Item (Join-Path $installedState.release 'ttools') $overlay -Recurse -Force
+    $suitePath = Join-Path $overlay 'suite.py'
+    $suiteText = Get-Content $suitePath -Raw
+    $suiteText = $suiteText.Replace("os.environ['TTOOLS_CATALOG']=str(release/'apps.local.json')", "os.environ.setdefault('TTOOLS_CATALOG',str(release/'apps.local.json'))")
+    $suiteText = $suiteText.Replace("json.loads((release/'apps.local.json').read_text(encoding='utf-8'))['apps']", "json.loads(Path(os.environ.get('TTOOLS_CATALOG',release/'apps.local.json')).read_text(encoding='utf-8'))['apps']")
+    Set-Content -Encoding UTF8 $suitePath $suiteText
     $qaBin = Join-Path $profile 'bin'
     New-Item -ItemType Directory -Force -Path $qaBin | Out-Null
     $runnerText = Get-Content (Join-Path $env:LOCALAPPDATA 'ttools\runner.py') -Raw
     $runnerText = $runnerText.Replace("str(release/'apps.local.json')", "str(prefix/'apps.local.json')")
+    $runnerText = $runnerText.Replace("sys.path.insert(0,str(release))", "sys.path.insert(0,str(prefix/'overlay')); sys.path.insert(1,str(release))")
     Set-Content -Encoding UTF8 (Join-Path $profile 'runner.py') $runnerText
-    @('@echo off', ('"{0}" "{1}" %*' -f $installedState.python, (Join-Path $profile 'runner.py'))) |
-        Set-Content -Encoding ASCII (Join-Path $qaBin 'ttools.cmd')
+    $appPython = Join-Path $installedState.release 'apps\tspotify\venv\Scripts\python.exe'
+    @(
+        '@echo off'
+        ('if /I "%1"=="--app" if /I "%2"=="tspotify" (')
+        ('  "{0}" -m tspotify --demo' -f $appPython)
+        '  exit /b %errorlevel%'
+        ')'
+        ('"{0}" "{1}" %*' -f $installedState.python, (Join-Path $profile 'runner.py'))
+    ) | Set-Content -Encoding ASCII (Join-Path $qaBin 'ttools.cmd')
     # The temporary profile is intentionally empty: no credentials or user
     # settings are copied. The distinct port also prevents backend IPC reuse.
     $startupScript = Join-Path $runDir 'isolated-start.ps1'
@@ -169,6 +184,7 @@ if ($IsolatedProfile) {
         "`$env:TSPOTIFY_DATA_DIR = '$profile\data'"
         "`$env:TSPOTIFY_CACHE_DIR = '$profile\cache'"
         "`$env:TSPOTIFY_CONFIG_DIR = '$profile\config'"
+        "`$env:TSPOTIFY_INSTALL_PREFIX = '$profile\tspotify'"
         "`$env:TSPOTIFY_PORT = '$port'"
         "`$env:TSPOTIFY_GOLIBRESPOT = 'qa-disabled'"
         "`$env:TTOOLS_AUTOUPDATE = '0'"
@@ -176,7 +192,7 @@ if ($IsolatedProfile) {
         "`$ready = [ordered]@{ marker = '$qaTitle'; powershell_pid = `$PID; started_utc = [DateTimeOffset]::UtcNow }"
         "`$ready | ConvertTo-Json | Set-Content -Encoding UTF8 '$runDir\startup-ready.json'"
         if ($Demo) {
-            "ttools --app tspotify --demo"
+            "& '$demoPython' -m tspotify --demo"
         } else {
             'ttools'
         }
@@ -224,12 +240,14 @@ $script:terminal = $terminal
 Activate-Terminal $terminal
 $captureWindow = $terminal
 Set-QAWindowGeometry $captureWindow
-# The launcher opens with the first application selected; Enter is the only selection action.
-Send-LauncherSelection
-Start-Sleep -Milliseconds 700
-# A second bounded send handles terminals that consume the first key while
-# transferring focus from the launcher host to its child tab.
-Send-LauncherSelection
+if (-not $Demo) {
+    # The launcher opens with the first application selected; Enter is the only selection action.
+    Send-LauncherSelection
+    Start-Sleep -Milliseconds 700
+    # A second bounded send handles terminals that consume the first key while
+    # transferring focus from the launcher host to its child tab.
+    Send-LauncherSelection
+}
 
 $frames = [System.Collections.Generic.List[object]]::new()
 $startedAt = [DateTimeOffset]::UtcNow
