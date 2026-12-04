@@ -64,7 +64,7 @@ Every Windows bundle must record:
 - Bundle source: this worktree, rebuilt after fixing the Windows Telegram paths
   in `tools/build_release.py` and `ttools/suite.py`.
 - Bundle archive: `dist-local/ttools-windows-x86_64.zip`.
-- Bundle SHA-256: `0ED535BE44D27B87222B0F35168B46D0775780543EB1D776050E834C672304DA`.
+- Bundle SHA-256: `28166F0B3F81FB4C78C5ABE3E40327A5B598DB167956E611F0E49CD8A7C63584`.
 - Bundle status: `complete=True`, four components (`tspotify,ttelegram,tthings,tvpn`).
 - Active user launcher state now points to:
   `C:\Users\user\AppData\Local\ttools-master9\releases\1.1.0-preview.7-0a690a970b77`.
