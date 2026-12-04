@@ -148,7 +148,14 @@ class GoLibrespotBackend:
             if not re.search(r"(?m)^audio_output_pipe_format\s*:", text):
                 additions.append("audio_output_pipe_format: f32le")
             if not re.search(r"(?m)^audio_output_pipe_wait_for_reader\s*:", text):
-                additions.append("audio_output_pipe_wait_for_reader: true")
+                additions.append("audio_output_pipe_wait_for_reader: false")
+            else:
+                text = re.sub(
+                    r"(?m)^audio_output_pipe_wait_for_reader\s*:\s*.*$",
+                    "audio_output_pipe_wait_for_reader: false",
+                    text,
+                    count=1,
+                )
         elif not re.search(r"(?m)^audio_backend\s*:", text):
             additions.append("audio_backend: wasapi")
         if not re.search(r"(?m)^server\s*:\s*$", text):
