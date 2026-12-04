@@ -18,6 +18,23 @@ from .distribution import (REPOSITORY, atomic_json, digest, extract_zip, fetch, 
 NATIVE_TRAMPOLINE = "import runpy,sys;runpy.run_path(sys.argv.pop(1),run_name='__main__')"
 APP_IDS = ('tspotify','tsoundcloud','ttelegram','tthings','tvpn')
 
+def _record_operation(prefix, operation, **details):
+    """Append a redacted, machine-readable lifecycle record to the install prefix.
+
+    This deliberately stores build/source facts only; credentials, collection names,
+    and command-line arguments are never copied into the ledger.
+    """
+    record={'schema_version':1,'timestamp':time.time(),'operation':operation}
+    for key in ('build_id','version','release','bundle_sha256','source_sha','complete','components','result'):
+        if key in details and details[key] is not None:
+            record[key]=str(details[key]) if key in ('build_id','version','release','bundle_sha256','source_sha','result') else details[key]
+    path=prefix_path(prefix)/'operations.jsonl'
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with path.open('a',encoding='utf-8') as stream:
+        stream.write(json.dumps(record,ensure_ascii=False,sort_keys=True)+'\n')
+        stream.flush()
+        os.fsync(stream.fileno())
+
 def run(argv, **kwargs):
     print('+ '+ ' '.join(map(str,argv)),flush=True)
     subprocess.run(list(map(str,argv)),check=True,**kwargs)
@@ -315,6 +332,10 @@ def install(bundle,prefix,selected=APP_IDS,allow_partial=False,defer_system=Fals
                 if old:atomic_json(state_path,old)
                 else:state_path.unlink(missing_ok=True)
                 raise
+            _record_operation(prefix,'install',build_id=build_id,version=state['version'],
+                              release=state['release'],bundle_sha256=digest(bundle/'bundle.json'),
+                              source_sha=os.environ.get('TTOOLS_SOURCE_SHA'),complete=state['complete'],
+                              components=options['components'],result='success')
         except BaseException:
             # TVPN's own installer rolls back protected files before returning an error.
             shutil.rmtree(release,ignore_errors=True)
