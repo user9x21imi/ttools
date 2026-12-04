@@ -270,21 +270,27 @@ def run(args):
             def update_startup_status(message):
                 startup_status[0] = message
 
+            def queue_backend_authorization(url):
+                # The native backend must surface its separate playback flow to
+                # the TUI.  Do not open it here: the user must press A.
+                if api.backend:
+                    api.backend.queue_authorization(url)
+
             def create_backend():
                 if os.name == "nt" and GoLibrespotBackend.configured():
                     return GoLibrespotBackend(
                         muted=args.muted,
-                        on_authorize=lambda url: api.backend.queue_authorization(url),
+                        on_authorize=queue_backend_authorization,
                     )
-                return Backend(muted=args.muted, on_authorize=lambda url: api.backend.queue_authorization(url))
+                return Backend(muted=args.muted, on_authorize=queue_backend_authorization)
 
             if args.device == "auto":
                 api.backend_factory = create_backend
             if not api.external:
                 if os.name == "nt" and GoLibrespotBackend.configured():
-                    backend = GoLibrespotBackend(muted=args.muted)
+                    backend = GoLibrespotBackend(muted=args.muted, on_authorize=queue_backend_authorization)
                 else:
-                    backend = Backend(muted=args.muted, on_authorize=lambda url: backend.queue_authorization(url))
+                    backend = Backend(muted=args.muted, on_authorize=queue_backend_authorization)
                 api.backend = backend
 
             def start_spotify():
