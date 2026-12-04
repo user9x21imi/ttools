@@ -8,6 +8,18 @@ or use `--device integrated` to avoid selecting an unintended phone/speaker.
 Check your network and Premium account; use an already-running official Spotify Connect device if available.
 Do not confuse an accepted Web API request with confirmed decoded playback.
 
+**Playback authorization is unavailable.** Web API authorization and native playback authorization are
+separate. If tspotify reports that playback authorization is required, use the in-app authorization
+action and complete the displayed supported flow; do not re-authorize just because a connection briefly
+times out or returns a transient 503.
+
+On Windows, the native engine can also advertise a local Zeroconf pairing device when that fallback is
+enabled. This is a one-time user action: open the official Spotify application, choose the displayed
+`tspotify` device in its device picker, and complete pairing there. No terminal command is required.
+Pairing supplies playback credentials to tspotify; it is not the same as remote Spotify Connect control.
+If the device is not shown, leave the current authorization intact and retry after the engine reports
+that it is ready. Never copy credentials or pairing links into logs or bug reports.
+
 **No music after muted testing.** `--muted` starts at zero. Raise volume deliberately with `+`.
 The Linux stream mute left by a zero-volume test is cleared only by an explicit positive-volume action.
 
