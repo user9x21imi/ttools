@@ -25,8 +25,9 @@ $p.Refresh(); if($p.MainWindowHandle -eq 0){throw 'Windows Terminal window was n
 Start-Sleep .5
 Start-Sleep 8
 if($Play){
-  try { Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:3678/player/resume' -TimeoutSec 2 | Out-Null } catch {}
+  try { $resume=Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:3678/player/play' -Body (@{uri='spotify:track:3MarUCbZjQkNxcvQPRPZtD'} | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 2; $resume | ConvertTo-Json | Set-Content (Join-Path $OutDir 'resume.json') } catch { $_.Exception.Message | Set-Content (Join-Path $OutDir 'resume-error.txt') }
   Start-Sleep 4
+  try { Invoke-RestMethod -Uri 'http://127.0.0.1:3678/status' -TimeoutSec 2 | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $OutDir 'status-after-resume.json') } catch { $_.Exception.Message | Set-Content (Join-Path $OutDir 'status-error.txt') }
 }
 $shell=New-Object -ComObject WScript.Shell
 $shell.AppActivate($p.Id)|Out-Null

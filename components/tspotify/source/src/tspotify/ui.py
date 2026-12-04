@@ -1461,7 +1461,10 @@ class App:
         # frame so bottom/right glyphs cannot survive the F3 switch.
         if self.panel_transition and getattr(self, "_force_full_repaint", False):
             self.s.erase()
-            self._suppress_direct = False
+            # The erase invalidates the physical screen even though the
+            # logical display grid still contains the previous frame.  Force
+            # the changed-cell pass to run so the new frame is written back.
+            self._suppress_direct = True
         elif not self._suppress_direct:
             self.s.erase()
         self._render_grid = CellGrid(h, w)
