@@ -108,3 +108,15 @@ Every Windows bundle must record:
   `integration-build9`, then reconciled with current source vendor patch hashes
   and included in the bundle. This artifact provenance remains provisional and
   must be replaced by a confirmed cloud/CI artifact before public release.
+- Added redacted machine-readable install journal support in `ttools/suite.py`.
+  Successful installs append to `<prefix>/operations.jsonl` with source SHA,
+  bundle hash, build ID, release path, component IDs and completion; credentials
+  and user collection names are excluded.
+- Published source commit `7a325475753a43096681fcb83eb60dbd5a98a1d4`.
+- Rebuilt and installed active build `1.1.0-preview.7-200a123f89a9` at
+  `C:\Users\user\AppData\Local\ttools\releases\1.1.0-preview.7-200a123f89a9`.
+  `ttools --status` reports `complete=true`, `ttools --list` reports all five
+  suite applications ready, and `tspotify verify-runtime` passes.
+- Bundle SHA-256: `E3EB023AB09E756F0AF1F02EAA983D752AB2F9738506F301ABB3D388EAB7F741`.
+  Previous `ttools-master14` is retained as an inactive rollback prefix; no
+  project/worktree, profile, Windows data, or foreign application was removed.
