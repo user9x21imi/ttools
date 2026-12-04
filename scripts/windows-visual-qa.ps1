@@ -5,7 +5,8 @@ param(
     [switch]$AllowOlderPwsh,
     [switch]$IsolatedProfile,
     [switch]$KeepOpen,
-    [switch]$UseConhost
+    [switch]$UseConhost,
+    [switch]$Demo
 )
 
 $ErrorActionPreference = 'Stop'
@@ -112,6 +113,12 @@ if (-not $wt -and -not $UseConhost) { throw 'Windows Terminal (wt.exe) is requir
 $ttools = Get-Command ttools.cmd -ErrorAction SilentlyContinue
 if (-not $ttools) { throw 'The installed ttools command is not available in the QA shell PATH.' }
 $ttoolsDir = Split-Path $ttools.Source -Parent
+$demoPython = $null
+if ($Demo) {
+    $installedState = Get-Content (Join-Path $env:LOCALAPPDATA 'ttools\state.json') -Raw | ConvertFrom-Json
+    $demoPython = Join-Path $installedState.release 'apps\tspotify\venv\Scripts\python.exe'
+    if (-not (Test-Path -LiteralPath $demoPython)) { throw 'Installed tSpotify Python runtime is unavailable for offline demo.' }
+}
 # Force a new top-level Windows Terminal window. Starting pwsh directly can be
 # absorbed into an already-open user's tab, making screenshots and cleanup
 # ambiguous.
@@ -134,7 +141,11 @@ if ($IsolatedProfile) {
         "`$env:TSPOTIFY_GOLIBRESPOT = 'qa-disabled'"
         "`$ready = [ordered]@{ marker = '$qaTitle'; powershell_pid = `$PID; started_utc = [DateTimeOffset]::UtcNow }"
         "`$ready | ConvertTo-Json | Set-Content -Encoding UTF8 '$runDir\\startup-ready.json'"
-        'ttools'
+        if ($Demo) {
+            "& '$demoPython' -m tspotify --demo"
+        } else {
+            'ttools'
+        }
     ) | Set-Content -Encoding UTF8 $startupScript
     $wtExecutable = if ($wt.PSObject.Properties['Source']) { $wt.Source } else { $wt.FullName }
     # Encode the command so WT/AppX cannot split paths or metacharacters while
