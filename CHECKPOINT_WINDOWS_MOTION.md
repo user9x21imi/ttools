@@ -95,3 +95,4 @@ removed. Do not initiate OAuth or store its URL in future artifacts.
   TUI and opened only after the explicit `A` action; startup does not open a browser.
 - CLI/backend regression tests: 12 passed. Installed suite is
   `1.1.0-preview.7-499dff56d888`; `verify-runtime` passed.
+- Full tSpotify suite remains green after the entry-point wiring: 420 passed, 2 skipped.
