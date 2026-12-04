@@ -112,3 +112,4 @@ removed. Do not initiate OAuth or store its URL in future artifacts.
   explicit user action.
 - CLI/backend tests: 14 passed. Installed suite:
   `1.1.0-preview.7-c6144c529f72`; runtime verification passed.
+- Full tSpotify regression suite after the callback guard: 422 passed, 2 skipped.
