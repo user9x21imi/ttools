@@ -135,14 +135,29 @@ class GoLibrespotBackend:
 
     def _read(self):
         for line in self.process.stdout or ():
-            match = re.search(r"https?://[^\s]+", line)
-            if match and ("login" in line.lower() or "auth" in line.lower()):
-                self.authorization_url = match.group(0).rstrip(".,)")
-                if self.on_authorize:
-                    self.on_authorize(self.authorization_url)
-            if "login" in line.lower() and any(x in line.lower() for x in ("invalid", "failed", "error")):
-                self.connection_error = "go-librespot не завершил playback-авторизацию"
-                self.playback_authorization_required = True
+            self._handle_line(line)
+
+    def _handle_line(self, line):
+        """Classify daemon output without turning transient outages into OAuth."""
+        lower = line.lower()
+        transient = any(
+            marker in lower
+            for marker in ("503", "service unavailable", "temporarily unavailable", "rate limit", "too many requests")
+        )
+        if "login" in lower and transient:
+            self.connection_error = (
+                "go-librespot временно недоступен (login5/AP); повторное подключение без повторной авторизации"
+            )
+            self.playback_authorization_required = False
+            return
+        match = re.search(r"https?://[^\s]+", line)
+        if match and ("login" in lower or "auth" in lower):
+            self.authorization_url = match.group(0).rstrip(".,)")
+            if self.on_authorize:
+                self.on_authorize(self.authorization_url)
+        if "login" in lower and any(x in lower for x in ("invalid", "failed", "error", "denied")):
+            self.connection_error = "go-librespot не завершил playback-авторизацию"
+            self.playback_authorization_required = True
 
     def _get(self, path):
         try:
