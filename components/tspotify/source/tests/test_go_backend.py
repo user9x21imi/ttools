@@ -75,3 +75,11 @@ def test_existing_profile_gets_native_fallback_without_rewriting_credentials(mon
     assert "zeroconf_enabled: true" in config
     assert "audio_backend: wasapi" in config
     assert "  token: keep-me" in config
+
+
+def test_pairing_readiness_respects_explicit_zeroconf_disable(tmp_path):
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    (profile / "config.yml").write_text("zeroconf_enabled: false\n", encoding="utf-8")
+
+    assert not GoLibrespotBackend._zeroconf_enabled(profile)

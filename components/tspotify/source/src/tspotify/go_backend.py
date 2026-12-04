@@ -111,6 +111,14 @@ class GoLibrespotBackend:
             separator = "" if not text or text.endswith("\n") else "\n"
             config.write_text(text + separator + "\n".join(additions) + "\n", encoding="utf-8")
 
+    @staticmethod
+    def _zeroconf_enabled(config_dir):
+        try:
+            text = (config_dir / "config.yml").read_text(encoding="utf-8")
+        except OSError:
+            return False
+        return bool(re.search(r"(?mi)^zeroconf_enabled\s*:\s*(?:true|yes|1)\s*$", text))
+
     def start(self, *, quiet=False):
         if os.name != "nt":
             raise RuntimeError("go-librespot backend доступен только на Windows")
@@ -121,8 +129,9 @@ class GoLibrespotBackend:
         dll_dir = env.get("TSPOTIFY_GOLIBRESPOT_DLL_DIR") or str(bundled_dll_dir)
         if dll_dir:
             env["PATH"] = dll_dir + os.pathsep + env.get("PATH", "")
+        config_dir = self._config()
         self.process = subprocess.Popen(
-            [str(binary), "--config_dir", str(self._config())],
+            [str(binary), "--config_dir", str(config_dir)],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -140,7 +149,7 @@ class GoLibrespotBackend:
                 self.close()
                 raise RuntimeError(self.connection_error)
             if self.alive() and self._get("/") is not None:
-                self.native_pairing_available = True
+                self.native_pairing_available = self._zeroconf_enabled(config_dir)
                 return
             time.sleep(0.05)
         if not self.alive():
