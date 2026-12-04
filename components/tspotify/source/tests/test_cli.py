@@ -11,6 +11,21 @@ def test_doctor_does_not_print_credentials(capsys, monkeypatch):
     assert "access_token" not in output
 
 
+def test_queue_backend_authorization_only_stores_url():
+    calls = []
+
+    class Backend:
+        def queue_authorization(self, url):
+            calls.append(url)
+
+    class API:
+        backend = Backend()
+
+    cli.queue_backend_authorization(API(), "https://example.invalid/playback")
+
+    assert calls == ["https://example.invalid/playback"]
+
+
 def test_playback_login_backs_up_native_credentials_only(tmp_path, monkeypatch):
     from tspotify import paths
 
