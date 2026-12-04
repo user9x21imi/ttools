@@ -22,6 +22,7 @@ using System.Runtime.InteropServices;
 public static class TToolsVisualQaNative {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
 }
@@ -50,6 +51,13 @@ function Activate-Terminal([System.Diagnostics.Process]$process) {
     [TToolsVisualQaNative]::ShowWindow($process.MainWindowHandle, 9) | Out-Null
     [TToolsVisualQaNative]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
     Start-Sleep -Milliseconds 250
+}
+
+function Set-QAWindowGeometry([System.Diagnostics.Process]$process, [int]$width = 1400, [int]$height = 900) {
+    if (-not $process -or $process.HasExited -or $process.MainWindowHandle -eq 0) { throw 'The owned terminal window is not available for resize.' }
+    # SWP_NOZORDER|SWP_NOACTIVATE; geometry is limited to the owned QA window.
+    [TToolsVisualQaNative]::SetWindowPos($process.MainWindowHandle, [IntPtr]::Zero, 40, 40, $width, $height, 0x0004 -bor 0x0010) | Out-Null
+    Start-Sleep -Milliseconds 400
 }
 
 function Send-LauncherSelection {
@@ -129,20 +137,46 @@ if ($IsolatedProfile) {
     $profile = Join-Path $runDir 'isolated-profile'
     $port = Get-Random -Minimum 40000 -Maximum 50000
     New-Item -ItemType Directory -Force -Path $profile | Out-Null
+    $installedState = Get-Content (Join-Path $env:LOCALAPPDATA 'ttools\state.json') -Raw | ConvertFrom-Json
+    [ordered]@{
+        schema_version = 1
+        version = $installedState.version
+        build_id = $installedState.build_id
+        release = $installedState.release
+        python = $installedState.python
+        platform = $installedState.platform
+        complete = $installedState.complete
+        unsupported = @()
+        options = $installedState.options
+    } | ConvertTo-Json -Depth 6 | Set-Content -Encoding UTF8 (Join-Path $profile 'state.json')
+    $qaApps = Join-Path $profile 'apps.local.json'
+    $catalog = Get-Content (Join-Path $installedState.release 'apps.local.json') -Raw | ConvertFrom-Json
+    $spotifyApp = $catalog.apps | Where-Object id -eq 'tspotify'
+    if ($spotifyApp) { $spotifyApp.env.TSPOTIFY_INSTALL_PREFIX = (Join-Path $profile 'tspotify') }
+    $catalog | ConvertTo-Json -Depth 10 | Set-Content -Encoding UTF8 $qaApps
+    $qaBin = Join-Path $profile 'bin'
+    New-Item -ItemType Directory -Force -Path $qaBin | Out-Null
+    $runnerText = Get-Content (Join-Path $env:LOCALAPPDATA 'ttools\runner.py') -Raw
+    $runnerText = $runnerText.Replace("str(release/'apps.local.json')", "str(prefix/'apps.local.json')")
+    Set-Content -Encoding UTF8 (Join-Path $profile 'runner.py') $runnerText
+    @('@echo off', ('"{0}" "{1}" %*' -f $installedState.python, (Join-Path $profile 'runner.py'))) |
+        Set-Content -Encoding ASCII (Join-Path $qaBin 'ttools.cmd')
     # The temporary profile is intentionally empty: no credentials or user
     # settings are copied. The distinct port also prevents backend IPC reuse.
     $startupScript = Join-Path $runDir 'isolated-start.ps1'
     @(
-        "`$env:PATH = '$ttoolsDir;' + `$env:PATH"
-        "`$env:TSPOTIFY_DATA_DIR = '$profile\\data'"
-        "`$env:TSPOTIFY_CACHE_DIR = '$profile\\cache'"
-        "`$env:TSPOTIFY_CONFIG_DIR = '$profile\\config'"
+        "`$env:PATH = '$qaBin;$ttoolsDir;' + `$env:PATH"
+        "`$env:TSPOTIFY_DATA_DIR = '$profile\data'"
+        "`$env:TSPOTIFY_CACHE_DIR = '$profile\cache'"
+        "`$env:TSPOTIFY_CONFIG_DIR = '$profile\config'"
         "`$env:TSPOTIFY_PORT = '$port'"
         "`$env:TSPOTIFY_GOLIBRESPOT = 'qa-disabled'"
+        "`$env:TTOOLS_AUTOUPDATE = '0'"
+        "`$env:TTOOLS_PREFIX = '$profile'"
         "`$ready = [ordered]@{ marker = '$qaTitle'; powershell_pid = `$PID; started_utc = [DateTimeOffset]::UtcNow }"
-        "`$ready | ConvertTo-Json | Set-Content -Encoding UTF8 '$runDir\\startup-ready.json'"
+        "`$ready | ConvertTo-Json | Set-Content -Encoding UTF8 '$runDir\startup-ready.json'"
         if ($Demo) {
-            "& '$demoPython' -m tspotify --demo"
+            "ttools --app tspotify --demo"
         } else {
             'ttools'
         }
@@ -155,7 +189,12 @@ if ($IsolatedProfile) {
     if ($UseConhost) {
         $started = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\conhost.exe') -ArgumentList $pwsh,'-NoLogo','-NoExit','-EncodedCommand',$encodedStartup -PassThru
     } else {
-        $started = Start-Process -FilePath $wtExecutable -ArgumentList '-w','new','new-tab','--title',$qaTitle,'pwsh.exe','-NoLogo','-NoExit','-EncodedCommand',$encodedStartup -PassThru
+    # AppX forwarding can resolve a different pwsh.exe (or drop the encoded
+    # payload) when only the command name is passed. Use the already resolved
+    # executable path so the readiness marker belongs to this exact session.
+    $quotedTitle = '"' + $qaTitle + '"'
+    $quotedPwsh = '"' + $pwsh + '"'
+    $started = Start-Process -FilePath $wtExecutable -ArgumentList '-w','new','new-tab','--title',$quotedTitle,$quotedPwsh,'-NoLogo','-NoExit','-EncodedCommand',$encodedStartup -PassThru
     }
 } else {
     $started = Start-Process -FilePath $wt.Source -ArgumentList $launchArgs -PassThru
@@ -184,6 +223,7 @@ if ($ready.marker -ne $qaTitle) { throw 'The readiness marker does not belong to
 $script:terminal = $terminal
 Activate-Terminal $terminal
 $captureWindow = $terminal
+Set-QAWindowGeometry $captureWindow
 # The launcher opens with the first application selected; Enter is the only selection action.
 Send-LauncherSelection
 Start-Sleep -Milliseconds 700
@@ -202,6 +242,22 @@ foreach ($offset in $CaptureAfterSeconds) {
     Capture-TerminalWindow $captureWindow $file
     $frames.Add([pscustomobject]@{ offset_seconds = $offset; captured_utc = [DateTimeOffset]::UtcNow; path = $file })
 }
+
+function Capture-Action([string]$name) {
+    Activate-Terminal $captureWindow
+    $file = Join-Path $runDir ("action-{0}.png" -f $name)
+    Capture-TerminalWindow $captureWindow $file
+    $frames.Add([pscustomobject]@{ action = $name; captured_utc = [DateTimeOffset]::UtcNow; path = $file })
+}
+
+# Exercise only the owned QA window. These keys are intentionally best-effort:
+# the manifest records the resulting frame even when an offline demo declines a mode.
+[System.Windows.Forms.SendKeys]::SendWait('{F1}'); Start-Sleep -Milliseconds 350; Capture-Action 'f1'
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 250
+[System.Windows.Forms.SendKeys]::SendWait('{F3}'); Start-Sleep -Milliseconds 700; Capture-Action 'player-mode'
+[System.Windows.Forms.SendKeys]::SendWait('{F3}'); Start-Sleep -Milliseconds 400; Capture-Action 'player-mode-reverse'
+Set-QAWindowGeometry $captureWindow 1100 700; Capture-Action 'resize-small'
+Set-QAWindowGeometry $captureWindow 1400 900; Capture-Action 'resize-restored'
 
 $manifest = [pscustomobject]@{
     command = 'ttools'
