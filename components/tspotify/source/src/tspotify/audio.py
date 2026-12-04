@@ -33,6 +33,12 @@ class _WindowsPcmPipe:
     def open(self):
         k = ctypes.windll.kernel32
         k.CreateNamedPipeW.restype = wintypes.HANDLE
+        k.CreateNamedPipeW.argtypes = [
+            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+            wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+        ]
+        k.ConnectNamedPipe.restype = wintypes.BOOL
+        k.ConnectNamedPipe.argtypes = [wintypes.HANDLE, wintypes.LPVOID]
         self.handle = k.CreateNamedPipeW(
             self.name, self.PIPE_ACCESS_INBOUND,
             self.PIPE_TYPE_BYTE | self.PIPE_READMODE_BYTE | self.PIPE_WAIT,
@@ -42,16 +48,27 @@ class _WindowsPcmPipe:
         k.ConnectNamedPipe(self.handle, None)
 
     def read(self, size):
+        k = ctypes.windll.kernel32
+        k.ReadFile.restype = wintypes.BOOL
+        k.ReadFile.argtypes = [
+            wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID,
+        ]
         buf = ctypes.create_string_buffer(size)
         count = wintypes.DWORD()
-        if not ctypes.windll.kernel32.ReadFile(self.handle, buf, size, ctypes.byref(count), None):
+        if not k.ReadFile(self.handle, buf, size, ctypes.byref(count), None):
             return b""
         return buf.raw[:count.value]
 
     def close(self):
         if self.handle:
-            ctypes.windll.kernel32.DisconnectNamedPipe(self.handle)
-            ctypes.windll.kernel32.CloseHandle(self.handle)
+            k = ctypes.windll.kernel32
+            k.DisconnectNamedPipe.restype = wintypes.BOOL
+            k.DisconnectNamedPipe.argtypes = [wintypes.HANDLE]
+            k.CloseHandle.restype = wintypes.BOOL
+            k.CloseHandle.argtypes = [wintypes.HANDLE]
+            k.DisconnectNamedPipe(self.handle)
+            k.CloseHandle(self.handle)
             self.handle = None
 
 
