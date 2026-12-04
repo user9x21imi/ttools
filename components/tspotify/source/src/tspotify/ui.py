@@ -204,6 +204,8 @@ class App:
             self.notice = "Playback требует авторизации · A — открыть Spotify"
         elif getattr(getattr(API, "backend", None), "playback_authorization_required", False):
             self.notice = "Playback-авторизация отклонена · A — авторизовать заново"
+        elif getattr(getattr(API, "backend", None), "native_pairing_available", False):
+            self.notice = "Playback готов · выберите tspotify в Spotify для pairing"
         self.running = True
         self.volume = getattr(API, "current_volume", 0)
         self.volume_local_until = 0.0

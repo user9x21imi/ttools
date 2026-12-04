@@ -41,6 +41,7 @@ class GoLibrespotBackend:
         self.connection_error = None
         self.playback_authorization_required = False
         self.authorization_url = None
+        self.native_pairing_available = False
         self.device_id = None
         self.event = {}
         self._stop = threading.Event()
@@ -139,6 +140,7 @@ class GoLibrespotBackend:
                 self.close()
                 raise RuntimeError(self.connection_error)
             if self.alive() and self._get("/") is not None:
+                self.native_pairing_available = True
                 return
             time.sleep(0.05)
         if not self.alive():
@@ -205,6 +207,7 @@ class GoLibrespotBackend:
             except subprocess.TimeoutExpired:
                 self.process.kill()
         self.process = None
+        self.native_pairing_available = False
 
     def restart(self):
         """Reconnect the daemon without touching either credential store."""
