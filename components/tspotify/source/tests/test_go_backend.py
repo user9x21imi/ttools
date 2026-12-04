@@ -58,3 +58,20 @@ def test_new_profile_keeps_zeroconf_available_for_explicit_native_pairing(monkey
     assert "zeroconf_enabled: true" in config
     assert "zeroconf_port: 0" in config
     assert "credentials:\n  type: interactive" in config
+
+
+def test_existing_profile_gets_native_fallback_without_rewriting_credentials(monkeypatch, tmp_path):
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    original = "# user profile\ncredentials:\n  type: spotify_token\n  token: keep-me\n"
+    (profile / "config.yml").write_text(original, encoding="utf-8")
+    monkeypatch.setenv("TSPOTIFY_GOLIBRESPOT_PROFILE", str(profile))
+
+    backend = GoLibrespotBackend()
+    backend._config()
+    config = (profile / "config.yml").read_text(encoding="utf-8")
+
+    assert config.startswith(original)
+    assert "zeroconf_enabled: true" in config
+    assert "audio_backend: wasapi" in config
+    assert "  token: keep-me" in config

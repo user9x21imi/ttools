@@ -85,19 +85,30 @@ class GoLibrespotBackend:
         directory.mkdir(parents=True, exist_ok=True)
         config = directory / "config.yml"
         if not config.exists():
-            config.write_text(
-                # Keep Zeroconf available as a native-playback fallback. It
-                # advertises no credentials and never starts pairing itself;
-                # the owner must explicitly select the device in Spotify.
-                "zeroconf_enabled: true\n"
-                "zeroconf_port: 0\n"
-                "audio_backend: wasapi\n"
-                "credentials:\n  type: interactive\n"
-                "server:\n  enabled: true\n"
-                f"  address: 127.0.0.1\n  port: {self._port}\n",
-                encoding="utf-8",
-            )
+            config.write_text("credentials:\n  type: interactive\n", encoding="utf-8")
+        self._ensure_native_fallback_config(config)
         return directory
+
+    def _ensure_native_fallback_config(self, config):
+        """Add missing native-playback defaults without touching credentials.
+
+        Profiles created by older releases are user data.  Do not rewrite or
+        parse-and-reserialize them: append only settings that are absent so
+        comments, ordering and stored credentials remain intact.
+        """
+        text = config.read_text(encoding="utf-8")
+        additions = []
+        if not re.search(r"(?m)^zeroconf_enabled\s*:", text):
+            additions.append("zeroconf_enabled: true")
+        if not re.search(r"(?m)^zeroconf_port\s*:", text):
+            additions.append("zeroconf_port: 0")
+        if not re.search(r"(?m)^audio_backend\s*:", text):
+            additions.append("audio_backend: wasapi")
+        if not re.search(r"(?m)^server\s*:\s*$", text):
+            additions.extend(("server:", "  enabled: true", "  address: 127.0.0.1", f"  port: {self._port}"))
+        if additions:
+            separator = "" if not text or text.endswith("\n") else "\n"
+            config.write_text(text + separator + "\n".join(additions) + "\n", encoding="utf-8")
 
     def start(self, *, quiet=False):
         if os.name != "nt":
