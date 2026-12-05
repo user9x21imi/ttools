@@ -155,4 +155,5 @@ verification evidence.
 - Live runtime log confirmed real track load with `paused: false` and no `pipe output is not supported`/`All pipe instances are busy` after the client/retry fixes.
 - Native FFT acceptance remains `UNVERIFIED` until a clean fresh window proves two differing non-zero bars while that track is playing; stale loader dialogs and prior QA frames are excluded.
 - Source test suite: `PYTHONPATH=components/tspotify/source/src py -3 -m pytest components/tspotify/source/tests -q` → `426 passed, 2 skipped`.
+- QA script hardening: `scripts/capture-live-qa.ps1` now uses the real WindowsTerminal executable fallback, waits for `/status`, waits for a non-buffering loaded track, and records the status JSON before screenshots. `artifacts/visual-qa/live-native-final5/status-after-resume.json` proves the real Vorbis track at 44.1 kHz was loaded and playing in build `1.1.0-preview.7-89c070627750`; visual/FFT gates remain open because the capture was still contaminated by an old loader modal.
 

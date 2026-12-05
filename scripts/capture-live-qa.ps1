@@ -29,9 +29,23 @@ Start-Sleep .5
 Start-Sleep 8
 try { Get-Content (Join-Path $env:LOCALAPPDATA 'tspotify\go-librespot\config.yml') | Set-Content (Join-Path $OutDir 'config-during-run.yml') } catch {}
 if($Play){
-  try { $resume=Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:3678/player/play' -Body (@{uri='spotify:track:3MarUCbZjQkNxcvQPRPZtD'} | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 2; $resume | ConvertTo-Json | Set-Content (Join-Path $OutDir 'resume.json') } catch { $_.Exception.Message | Set-Content (Join-Path $OutDir 'resume-error.txt') }
-  Start-Sleep 4
-  try { Invoke-RestMethod -Uri 'http://127.0.0.1:3678/status' -TimeoutSec 2 | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $OutDir 'status-after-resume.json') } catch { $_.Exception.Message | Set-Content (Join-Path $OutDir 'status-error.txt') }
+  try {
+    $ready=$false
+    for($i=0; $i -lt 45; $i++) {
+      try { $probe=Invoke-RestMethod -Uri 'http://127.0.0.1:3678/status' -TimeoutSec 3; if($probe){$ready=$true; break} } catch { Start-Sleep 1 }
+    }
+    if(-not $ready){ throw 'native runtime status endpoint did not become ready' }
+    $resume=Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:3678/player/play' -Body (@{uri='spotify:track:3MarUCbZjQkNxcvQPRPZtD'} | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 15
+    $resume | ConvertTo-Json | Set-Content (Join-Path $OutDir 'resume.json')
+    $status=$null
+    for($i=0; $i -lt 30; $i++) {
+      Start-Sleep 1
+      try { $status=Invoke-RestMethod -Uri 'http://127.0.0.1:3678/status' -TimeoutSec 3 } catch { continue }
+      if($status.track -and -not $status.buffering){ break }
+    }
+    if($status){ $status | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $OutDir 'status-after-resume.json') }
+    if(-not $status.track){ throw 'native runtime did not expose a loaded track before capture' }
+  } catch { $_.Exception.Message | Set-Content (Join-Path $OutDir 'resume-error.txt') }
 }
 $shell=New-Object -ComObject WScript.Shell
 $shell.AppActivate($p.Id)|Out-Null
