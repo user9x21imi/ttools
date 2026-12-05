@@ -13,6 +13,8 @@ from ctypes import wintypes
 
 import numpy as np
 
+from . import paths
+
 
 def native_pcm_pipe_name():
     return rf"\\.\pipe\tspotify-audio-{os.getpid()}"
@@ -113,6 +115,13 @@ class Audio:
         self.capture_lock = threading.Lock()
         self.process = None
         self.status = "ожидаю поток Spotify"
+        self._diagnostic_path = None
+        if os.environ.get("TSPOTIFY_NATIVE_PCM_DIAGNOSTICS") == "1":
+            self._diagnostic_path = paths.DATA / "native-pcm-diagnostics.jsonl"
+            try:
+                self._diagnostic_path.unlink(missing_ok=True)
+            except OSError:
+                pass
         self.n = 2048
         self.window = np.hanning(self.n).astype(np.float32)
         edges = np.geomspace(3, self.n // 2 - 1, 33).astype(int)
@@ -132,6 +141,17 @@ class Audio:
         peaks = np.array([bins[lo:hi].max(initial=0) for lo, hi in self.bands])
         db = 20 * np.log10(np.maximum(peaks, 1e-8))
         self.bars = np.clip((db + 74) / 65, 0, 1).tolist()
+        if getattr(self, "_diagnostic_path", None) is not None:
+            try:
+                with self._diagnostic_path.open("a", encoding="utf-8") as handle:
+                    json.dump(
+                        {"time": time.time(), "rms": float(np.sqrt(np.mean(samples * samples))),
+                         "bars": [round(float(value), 6) for value in self.bars]},
+                        handle,
+                    )
+                    handle.write("\n")
+            except OSError:
+                pass
 
     def stop_capture(self):
         with self.capture_lock:
