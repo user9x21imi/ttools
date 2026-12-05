@@ -302,6 +302,13 @@ class Audio:
         try:
             if platform.system() == "Linux" and shutil.which("parec") and shutil.which("pactl"):
                 self.capture_linux()
+            elif platform.system() == "Windows" and os.environ.get("TSPOTIFY_NATIVE_PCM", "0") == "1":
+                # The integrated go-librespot backend exposes this process's
+                # decoded PCM through the per-process named pipe.  Do not
+                # silently fall back to a system/dedicated loopback here:
+                # that would mix unrelated audio and cannot prove tSpotify's
+                # own spectrum.
+                self.capture_native_pcm()
             else:
                 self.capture_dedicated_loopback()
         except (ImportError, OSError, RuntimeError, subprocess.SubprocessError):
