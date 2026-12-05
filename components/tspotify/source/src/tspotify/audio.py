@@ -19,11 +19,12 @@ def native_pcm_pipe_name():
 
 
 class _WindowsPcmPipe:
-    """Small blocking named-pipe reader for go-librespot's f32le output."""
-    PIPE_ACCESS_INBOUND = 0x00000001
-    PIPE_TYPE_BYTE = 0x00000000
-    PIPE_READMODE_BYTE = 0x00000000
-    PIPE_WAIT = 0x00000000
+    """Client for go-librespot's per-process f32le named-pipe output."""
+    GENERIC_READ = 0x80000000
+    FILE_SHARE_READ = 0x00000001
+    FILE_SHARE_WRITE = 0x00000002
+    OPEN_EXISTING = 3
+    FILE_ATTRIBUTE_NORMAL = 0x00000080
     INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 
     def __init__(self, name):
@@ -32,20 +33,17 @@ class _WindowsPcmPipe:
 
     def open(self):
         k = ctypes.windll.kernel32
-        k.CreateNamedPipeW.restype = wintypes.HANDLE
-        k.CreateNamedPipeW.argtypes = [
-            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
-            wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+        k.CreateFileW.restype = wintypes.HANDLE
+        k.CreateFileW.argtypes = [
+            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+            wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
         ]
-        k.ConnectNamedPipe.restype = wintypes.BOOL
-        k.ConnectNamedPipe.argtypes = [wintypes.HANDLE, wintypes.LPVOID]
-        self.handle = k.CreateNamedPipeW(
-            self.name, self.PIPE_ACCESS_INBOUND,
-            self.PIPE_TYPE_BYTE | self.PIPE_READMODE_BYTE | self.PIPE_WAIT,
-            1, 1024 * 1024, 1024 * 1024, 0, None)
+        self.handle = k.CreateFileW(
+            self.name, self.GENERIC_READ,
+            self.FILE_SHARE_READ | self.FILE_SHARE_WRITE,
+            None, self.OPEN_EXISTING, self.FILE_ATTRIBUTE_NORMAL, None)
         if self.handle in (None, self.INVALID_HANDLE_VALUE):
-            raise OSError(ctypes.get_last_error(), "CreateNamedPipeW failed")
-        k.ConnectNamedPipe(self.handle, None)
+            raise OSError(ctypes.get_last_error(), "CreateFileW pipe client failed")
 
     def read(self, size):
         k = ctypes.windll.kernel32
@@ -63,11 +61,8 @@ class _WindowsPcmPipe:
     def close(self):
         if self.handle:
             k = ctypes.windll.kernel32
-            k.DisconnectNamedPipe.restype = wintypes.BOOL
-            k.DisconnectNamedPipe.argtypes = [wintypes.HANDLE]
             k.CloseHandle.restype = wintypes.BOOL
             k.CloseHandle.argtypes = [wintypes.HANDLE]
-            k.DisconnectNamedPipe(self.handle)
             k.CloseHandle(self.handle)
             self.handle = None
 
@@ -278,7 +273,17 @@ class Audio:
         pipe = _WindowsPcmPipe(native_pcm_pipe_name())
         self.status = "ожидаю native PCM Spotify"
         try:
-            pipe.open()
+            # The reader thread starts before the first track is requested;
+            # wait for go-librespot to create this process-scoped pipe instead
+            # of treating the normal pre-playback race as a fatal failure.
+            while not self.stop.is_set() and self.source() and self.enabled:
+                try:
+                    pipe.open()
+                    break
+                except OSError:
+                    self.stop.wait(0.1)
+            if not pipe.handle:
+                return
             self.status = "Spotify native PCM"
             buffer = bytearray()
             with speaker.player(samplerate=44100, channels=2, blocksize=self.n) as player:
