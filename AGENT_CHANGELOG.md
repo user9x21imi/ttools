@@ -130,6 +130,11 @@ verification evidence.
   no stale `Loneliness 1A` / `2:14` cells in the lower-right region.
 - Source tests after the renderer change: `192 passed` for `test_ui.py`; the full
   suite was green before this one-line expectation update and is being rerun now.
+- After acceptance, the two inactive release directories were moved (recoverably)
+  to `C:\Users\user\AppData\Local\Temp\ttools-old-releases-quarantine-20261205`.
+  The only directory left under the active `releases` path is
+  `1.1.0-preview.7-b6d9f8e92696`; no worktree, profile, Windows data, or foreign
+  application was removed.
 
 - Source HEAD: `6529054`; installed build: `1.1.0-preview.7-a91646ac51fe`.
 - Rebuilt and installed all five launcher components through the normal installer;
