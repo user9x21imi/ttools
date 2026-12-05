@@ -141,3 +141,11 @@ Every Windows bundle must record:
 - Bundle SHA-256: `E3EB023AB09E756F0AF1F02EAA983D752AB2F9738506F301ABB3D388EAB7F741`.
   Previous `ttools-master14` is retained as an inactive rollback prefix; no
   project/worktree, profile, Windows data, or foreign application was removed.
+### Current Windows QA checkpoint (2026-12-05)
+
+- Latest source commit: `2f94ada` (`TTools-Master`). Latest installed build: `1.1.0-preview.7-89c070627750`.
+- Active runtime is the custom `ttools_pipe` go-librespot build (SHA must be read from the installed runtime before publication); stock upstream Windows runtime cannot provide pipe output.
+- Verified: launcher installed the bundle, `ttools --status`, tSpotify runtime verification, and real track loading (`Blast Pit 2 (Mesa Remix)`, `paused: false`) without the former pipe errors.
+- Not verified: native FFT acceptance and clean F3 viewport gate. Existing PNGs containing stale glyphs, blank captures, or loader dialogs are not evidence.
+- QA must start from a clean process tree and use fresh PNGs from one installed build; inspect `player-list.png`, `player-mode.png`, and `player-list-after-f3.png` with `view_image` before marking the gate passed.
+

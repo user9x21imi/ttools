@@ -146,3 +146,12 @@ verification evidence.
 - Native FFT remains UNVERIFIED until a rebuilt runtime or a true Windows
   process-loopback capture produces two differing non-zero live samples.
 
+## 2026-12-05 — Windows native PCM and runtime self-containment
+
+- Source commits: `a9bf452`, `fd3c8a1`, `01a9374`, `2f94ada`.
+- Built custom Windows go-librespot with the `ttools_pipe` named-pipe backend using WinLibs GCC; stock upstream Windows runtime explicitly rejects pipe output.
+- Corrected the Python side to be a named-pipe client, wait for the per-process pipe to appear, and route Windows native PCM capture through `capture_native_pcm`.
+- Added bundled MinGW runtime dependencies and made launcher PATH/cwd include both the executable directory and `runtime` DLL directory.
+- Live runtime log confirmed real track load with `paused: false` and no `pipe output is not supported`/`All pipe instances are busy` after the client/retry fixes.
+- Native FFT acceptance remains `UNVERIFIED` until a clean fresh window proves two differing non-zero bars while that track is playing; stale loader dialogs and prior QA frames are excluded.
+
