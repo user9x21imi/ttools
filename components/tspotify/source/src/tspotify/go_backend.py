@@ -181,8 +181,13 @@ class GoLibrespotBackend:
             raise RuntimeError("Не найден Windows runtime go-librespot")
         env = os.environ.copy()
         dll_dir = env.get("TSPOTIFY_GOLIBRESPOT_DLL_DIR") or str(bundled_dll_dir)
+        # Keep both the runtime DLL directory and the executable directory in
+        # the child search path.  Custom CGO builds may place their MinGW CRT
+        # beside go-librespot while the upstream audio DLLs remain in runtime/.
+        dll_paths = [str(binary.parent)]
         if dll_dir:
-            env["PATH"] = dll_dir + os.pathsep + env.get("PATH", "")
+            dll_paths.append(dll_dir)
+        env["PATH"] = os.pathsep.join(dll_paths + [env.get("PATH", "")])
         config_dir = self._config()
         self.process = subprocess.Popen(
             [str(binary), "--config_dir", str(config_dir)],

@@ -15,6 +15,9 @@ public static class LiveQaNative {
 '@
 $title="TTools Live QA $(Get-Date -Format yyyyMMdd-HHmmss)"
 $wt='C:\Users\user\AppData\Local\Microsoft\WindowsApps\wt.exe'
+if(-not (Test-Path $wt)) {
+  $wt = (Get-Process WindowsTerminal -ErrorAction Stop | Select-Object -First 1 -ExpandProperty Path)
+}
 $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("`$host.UI.RawUI.WindowTitle='$title'; ttools --app tspotify"))
 $p=Start-Process $wt -ArgumentList @('-w','new','new-tab','pwsh.exe','-NoLogo','-NoExit','-EncodedCommand',$encoded) -PassThru
 Start-Sleep 5
