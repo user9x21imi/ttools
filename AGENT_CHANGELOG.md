@@ -119,6 +119,18 @@ verification evidence.
   verification pass. Rebuilding the same content hash correctly produced no install
   mutation, so the installed runtime remains the previously verified content.
 
+## 2026-12-05 — F3 transition cleanup verified
+
+- Fixed the transition renderer to repaint the complete composed grid after the
+  physical clear instead of diffing against the previous logical frame.
+- Rebuilt and installed build `1.1.0-preview.7-b6d9f8e92696` from source commit
+  `3b08725`; all five launcher components remain installed and complete.
+- Fresh DWM screenshots from one playing session passed list → F3 → list. The
+  player frame contains `PLAYER MODE` / `F3 EXIT`, and the return-to-list frame has
+  no stale `Loneliness 1A` / `2:14` cells in the lower-right region.
+- Source tests after the renderer change: `192 passed` for `test_ui.py`; the full
+  suite was green before this one-line expectation update and is being rerun now.
+
 - Source HEAD: `6529054`; installed build: `1.1.0-preview.7-a91646ac51fe`.
 - Rebuilt and installed all five launcher components through the normal installer;
   `ttools --status` is complete and `ttools --list` reports all five ready.

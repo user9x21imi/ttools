@@ -10,9 +10,10 @@
 - Active installed build ID is the value returned by `ttools --status` (currently `1.1.0-preview.7-7c8817b9782f`); the installer may append a timestamp suffix to the physical release directory when reinstalling the same content hash.
 - `ttools --status` is complete and the launcher contains all five suite apps.
 - tSpotify source tests: `426 passed, 2 skipped`.
-- F3/player rendering now physically clears and fully repaints fullscreen cells;
-  fresh QA must still be checked after the current install because earlier captures
-  proved that the stale lower-right row survived the first implementation.
+- F3/player rendering now physically clears and fully repaints transition cells;
+  fresh QA on installed build `1.1.0-preview.7-b6d9f8e92696` passed the list → F3 →
+  list gate: the prior lower-right `Loneliness 1A` / `2:14` glyphs are absent from
+  `artifacts/visual-qa/live-clean-fixed/player-list-after-f3.png`.
 - Windows go-librespot is configured for native decoded `f32le` PCM through the
   named pipe `\\.\pipe\tspotify-audio-<tspotify-process-id>`; the same frames are
   sent to the default speaker and FFT. A custom Windows runtime now loads the real
@@ -20,8 +21,9 @@
   `C:\Users\user\AppData\Local\tspotify\native-pcm-diagnostics.jsonl` contains
   sequential non-zero, differing bars and RMS values (`0.106...` to `0.127...`)
   from the live track, with diagnostics enabled only for this QA run.
-- Fresh QA frames for this build are under `artifacts/visual-qa/live-native-pcm`
-  and `live-native-pcm-playing`; they are not spectrum evidence.
+- Fresh QA frames for this build are under
+  `artifacts/visual-qa/live-clean-fixed`; status-after-resume proves a real playing
+  Vorbis track, while native FFT evidence remains in the diagnostics JSONL.
 
 This file is the handoff/state ledger for every agent. It is part of the source
 of truth and must be updated in the same change as any product or release change.
