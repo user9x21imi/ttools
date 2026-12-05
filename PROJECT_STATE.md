@@ -2,9 +2,12 @@
 
 ## Current active checkpoint (2026-12-05)
 
+- Latest source checkpoint: `02c21ca` (`TTools-Master`). Latest installed state is the timestamped release path reported by `ttools --status`, with `complete: true`.
+- `ttools --list` now reports all five suite apps ready: `tspotify`, `tsoundcloud`, `ttelegram`, `tvpn`, `tthings`.
+- Older release directories were moved to `C:\Users\user\AppData\Local\Temp\ttools-old-releases-quarantine-20261205` only after verifying no running process referenced them; the active release directory was preserved.
+
 - Source commit: `6529054` (`fix(tspotify): repaint blank player cells`).
-- Active installed build: `1.1.0-preview.7-e6c7a1eafdd8` at
-  `C:\Users\user\AppData\Local\ttools\releases\1.1.0-preview.7-e6c7a1eafdd8`.
+- Active installed build ID remains `1.1.0-preview.7-89c070627750`; the installer may append a timestamp suffix to the physical release directory when reinstalling the same content hash.
 - `ttools --status` is complete and the launcher contains all five suite apps.
 - tSpotify source tests: `426 passed, 2 skipped`.
 - F3/player rendering now physically clears and fully repaints fullscreen cells;
@@ -12,10 +15,9 @@
   proved that the stale lower-right row survived the first implementation.
 - Windows go-librespot is configured for native decoded `f32le` PCM through the
   named pipe `\\.\pipe\tspotify-audio-<tspotify-process-id>`; the same frames are
-  sent to the default speaker and FFT. Live playing-spectrum acceptance is still
-  pending: fresh runs now use a current per-process pipe and `wait_for_reader: false`,
-  and the bundled runtime is upstream `v0.10.7`; the daemon still remains buffering
-  during the live QA run and the UI still shows `ожидаю native PCM Spotify`.
+  sent to the default speaker and FFT. A custom Windows runtime now loads the real
+  Vorbis track with `buffering: false`, `paused: false`; live playing-spectrum
+  acceptance is still pending until two differing non-zero FFT samples are captured.
   Do not mark the spectrum VERIFIED until two non-zero, different live FFT samples
   are captured from this pipe.
 - Fresh QA frames for this build are under `artifacts/visual-qa/live-native-pcm`
