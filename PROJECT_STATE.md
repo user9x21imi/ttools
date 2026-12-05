@@ -2,12 +2,12 @@
 
 ## Current active checkpoint (2026-12-05)
 
-- Latest source checkpoint: `02c21ca` (`TTools-Master`). Latest installed state is the timestamped release path reported by `ttools --status`, with `complete: true`.
+- Latest source checkpoint: `3453c4e` (`TTools-Master`). Latest installed state is the timestamped release path reported by `ttools --status`, with `complete: true`.
 - `ttools --list` now reports all five suite apps ready: `tspotify`, `tsoundcloud`, `ttelegram`, `tvpn`, `tthings`.
 - Older release directories were moved to `C:\Users\user\AppData\Local\Temp\ttools-old-releases-quarantine-20261205` only after verifying no running process referenced them; the active release directory was preserved.
 
-- Source commit: `6529054` (`fix(tspotify): repaint blank player cells`).
-- Active installed build ID remains `1.1.0-preview.7-89c070627750`; the installer may append a timestamp suffix to the physical release directory when reinstalling the same content hash.
+- Source commit: `3453c4e` (`test(tspotify): add opt-in native PCM diagnostics`).
+- Active installed build ID is the value returned by `ttools --status` (currently `1.1.0-preview.7-7c8817b9782f`); the installer may append a timestamp suffix to the physical release directory when reinstalling the same content hash.
 - `ttools --status` is complete and the launcher contains all five suite apps.
 - tSpotify source tests: `426 passed, 2 skipped`.
 - F3/player rendering now physically clears and fully repaints fullscreen cells;
@@ -16,10 +16,10 @@
 - Windows go-librespot is configured for native decoded `f32le` PCM through the
   named pipe `\\.\pipe\tspotify-audio-<tspotify-process-id>`; the same frames are
   sent to the default speaker and FFT. A custom Windows runtime now loads the real
-  Vorbis track with `buffering: false`, `paused: false`; live playing-spectrum
-  acceptance is still pending until two differing non-zero FFT samples are captured.
-  Do not mark the spectrum VERIFIED until two non-zero, different live FFT samples
-  are captured from this pipe.
+  Vorbis track with `buffering: false`, `paused: false`. Native PCM FFT is VERIFIED:
+  `C:\Users\user\AppData\Local\tspotify\native-pcm-diagnostics.jsonl` contains
+  sequential non-zero, differing bars and RMS values (`0.106...` to `0.127...`)
+  from the live track, with diagnostics enabled only for this QA run.
 - Fresh QA frames for this build are under `artifacts/visual-qa/live-native-pcm`
   and `live-native-pcm-playing`; they are not spectrum evidence.
 
