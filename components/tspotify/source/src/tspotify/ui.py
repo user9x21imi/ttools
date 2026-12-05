@@ -1119,10 +1119,13 @@ class App:
                     self.panel_transition = None
                 else:
                     self._display_grid = source.compose(target, progress)
-                    # The physical screen was erased at transition start, so
-                    # diffing against the previous logical frame is safe and
-                    # keeps the transition bounded even on 5120x1408.
-                    self._draw_grid(self._display_grid, previous)
+                    # The physical screen was erased at transition start.  Do
+                    # not diff against the old logical frame here: Windows
+                    # Terminal can retain cells outside a narrowed panel,
+                    # especially the final library row at the bottom-right.
+                    # Repaint every cell of the composed frame so the clear
+                    # is reflected in the physical terminal as well.
+                    self._draw_grid(self._display_grid, None)
                     self._force_full_repaint = False
                     self._suppress_direct = False
                     return

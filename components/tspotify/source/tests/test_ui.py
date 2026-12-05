@@ -498,7 +498,10 @@ def test_panel_transition_only_redraws_cells_that_changed(app):
     app.key(curses.KEY_F3)
     app.render()
     assert app._display_grid != app._last_grid
-    assert 0 < len(app.s.calls) < height * width // 2
+    # Transition frames are physically cleared on Windows Terminal.  The
+    # composed frame must therefore repaint all cells, including the cells
+    # outside a narrowed panel where stale library rows used to survive.
+    assert len(app.s.calls) == height * width
 
 
 @pytest.mark.parametrize("size", [(24, 80), (40, 120), (50, 180)])
