@@ -154,4 +154,5 @@ verification evidence.
 - Added bundled MinGW runtime dependencies and made launcher PATH/cwd include both the executable directory and `runtime` DLL directory.
 - Live runtime log confirmed real track load with `paused: false` and no `pipe output is not supported`/`All pipe instances are busy` after the client/retry fixes.
 - Native FFT acceptance remains `UNVERIFIED` until a clean fresh window proves two differing non-zero bars while that track is playing; stale loader dialogs and prior QA frames are excluded.
+- Source test suite: `PYTHONPATH=components/tspotify/source/src py -3 -m pytest components/tspotify/source/tests -q` → `426 passed, 2 skipped`.
 
