@@ -105,6 +105,20 @@ verification evidence.
   `C:\Users\user\AppData\Local\ttools-master14`; normal shim switched to it.
 # 2026-12-05 — native PCM / fullscreen QA checkpoint
 
+## 2026-12-05 — verified native PCM and release reconciliation
+
+- Source checkpoint: `e571175`; the active installed release remains complete with
+  all five launcher entries (`tspotify`, `tsoundcloud`, `ttelegram`, `tvpn`, `tthings`).
+- Native PCM FFT is VERIFIED from the per-process tSpotify named pipe: the opt-in
+  diagnostics file contains sequential, non-zero and differing RMS/bars while
+  `Blast Pit 2 (Mesa Remix)` was actually playing (`paused: false`, 44.1 kHz).
+- The visual F3 gate is still open. Existing screenshots are rejected because a
+  stale `go-librespot.exe` DLL-error dialog overlays the target window and the
+  lower-right cleanup cannot be judged from them. No stale glyph claim is made.
+- Source tests: `426 passed, 2 skipped`; launcher status/list and tSpotify runtime
+  verification pass. Rebuilding the same content hash correctly produced no install
+  mutation, so the installed runtime remains the previously verified content.
+
 - Source HEAD: `6529054`; installed build: `1.1.0-preview.7-a91646ac51fe`.
 - Rebuilt and installed all five launcher components through the normal installer;
   `ttools --status` is complete and `ttools --list` reports all five ready.
