@@ -2,12 +2,12 @@
 
 ## Current active checkpoint (2026-12-05)
 
-- Latest source checkpoint: `3453c4e` (`TTools-Master`). Latest installed state is the timestamped release path reported by `ttools --status`, with `complete: true`.
+- Latest source checkpoint: `f5fdb1f` (`TTools-Master`). Latest installed state is the timestamped release path reported by `ttools --status`, with `complete: true`.
 - `ttools --list` now reports all five suite apps ready: `tspotify`, `tsoundcloud`, `ttelegram`, `tvpn`, `tthings`.
 - Older release directories were moved to `C:\Users\user\AppData\Local\Temp\ttools-old-releases-quarantine-20261205` only after verifying no running process referenced them; the active release directory was preserved.
 
-- Source commit: `3453c4e` (`test(tspotify): add opt-in native PCM diagnostics`).
-- Active installed build ID is the value returned by `ttools --status` (currently `1.1.0-preview.7-7c8817b9782f`); the installer may append a timestamp suffix to the physical release directory when reinstalling the same content hash.
+- Source commit: `f5fdb1f` (`docs: record release cleanup`).
+- Active installed build ID is `1.1.0-preview.7-b6d9f8e92696`; the installer may append a timestamp suffix to the physical release directory when reinstalling the same content hash.
 - `ttools --status` is complete and the launcher contains all five suite apps.
 - tSpotify source tests: `426 passed, 2 skipped`.
 - F3/player rendering now physically clears and fully repaints transition cells;
